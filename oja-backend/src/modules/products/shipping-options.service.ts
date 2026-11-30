@@ -16,8 +16,9 @@ export async function getShipbubbleProductOptions() {
   const [categories, boxes] = await loadCatalog();
   return {
     categories: categories.map(({ category_id, category }) => ({ id: category_id, name: category })),
-    packageSizes: boxes.map(({ box_size_id, name, length, width, height, max_weight }) => ({
+    packageSizes: boxes.map(({ box_size_id, provider_box_size_id, name, length, width, height, max_weight }) => ({
       id: box_size_id,
+      providerId: provider_box_size_id,
       name,
       lengthCm: length,
       widthCm: width,

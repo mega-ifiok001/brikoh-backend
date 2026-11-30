@@ -27,6 +27,7 @@ The dashboard loads category and package-size choices from
   "categories": [{ "id": 20754594, "name": "Light weight items" }],
   "packageSizes": [{
     "id": 44174253,
+    "providerId": 44174253,
     "name": "medium box",
     "lengthCm": 20,
     "widthCm": 20,
@@ -37,10 +38,13 @@ The dashboard loads category and package-size choices from
 ```
 
 Send the selected `id` values with product create/update as
-`shipbubbleCategoryId` and `shipbubbleBoxSizeId`. These are Shipbubble's IDs,
-not Brikoh's merchant category ID. Product weight continues to use
-`shippingWeightKg` in kilograms. The backend validates the IDs and rejects a
-box that is too small for the product's entered weight.
+`shipbubbleCategoryId` and `shipbubbleBoxSizeId`. Use `id` for saving and
+validation. `providerId` is the Shipbubble box ID when Shipbubble supplies one;
+it can be `null` because the sandbox boxes endpoint currently omits that field.
+In that case `id` is a stable Brikoh selection ID tied to the box dimensions;
+Shipbubble's rates API receives those dimensions, not a box ID. Product weight
+continues to use `shippingWeightKg` in kilograms. The backend validates the
+selection and rejects a box that is too small for the product's weight.
 
 ## Customer flow
 

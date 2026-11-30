@@ -1,5 +1,6 @@
 import { AppError } from "../AppError.js";
 import { env } from "../../config/env.js";
+import { createHash } from "node:crypto";
 
 const API_BASE = "https://api.shipbubble.com/v1";
 
@@ -9,7 +10,9 @@ export interface ShipbubbleCategory {
 }
 
 export interface ShipbubbleBox {
+  /** Provider ID when present; otherwise a stable Brikoh selection ID. */
   box_size_id: number;
+  provider_box_size_id: number | null;
   name: string;
   length: number;
   width: number;
@@ -68,8 +71,54 @@ export class ShipbubbleClient {
     return this.request("/shipping/labels/categories");
   }
 
-  fetchBoxes(): Promise<ShipbubbleBox[]> {
-    return this.request("/shipping/labels/boxes");
+  async fetchBoxes(): Promise<ShipbubbleBox[]> {
+    const rows = await this.request<Array<{
+      box_size_id?: number;
+      name?: string;
+      length: number | string;
+      width: number | string;
+      height: number | string;
+      max_weight: number | string;
+    }>>("/shipping/labels/boxes");
+    const boxes = rows.flatMap((row) => {
+      const dimensions = [Number(row.length), Number(row.width), Number(row.height), Number(row.max_weight)];
+      if (
+        typeof row.name !== "string" ||
+        row.name.trim() === "" ||
+        dimensions.some((value) => !Number.isFinite(value) || value <= 0)
+      ) return [];
+      return [{
+        name: row.name,
+        length: dimensions[0]!,
+        width: dimensions[1]!,
+        height: dimensions[2]!,
+        max_weight: dimensions[3]!,
+        box_size_id: row.box_size_id,
+        provider_box_size_id: row.box_size_id ?? null,
+      }];
+    });
+
+    // Shipbubble's sandbox currently omits box_size_id from this catalog,
+    // although the published response schema includes it. Package rates
+    // consume dimensions rather than a box ID, so issue a stable local
+    // selection ID derived from the returned box characteristics. When
+    // Shipbubble supplies its ID, keep that as the selection ID instead.
+    const usedIds = new Set(boxes.flatMap((box) => box.box_size_id === undefined ? [] : [box.box_size_id]));
+    const missingIds = boxes
+      .filter((box) => box.box_size_id === undefined)
+      .sort((a, b) => this.boxFingerprint(a).localeCompare(this.boxFingerprint(b)));
+    for (const box of missingIds) {
+      const fingerprint = this.boxFingerprint(box);
+      let selectionId = Number.parseInt(createHash("sha256").update(fingerprint).digest("hex").slice(0, 7), 16) + 1;
+      while (usedIds.has(selectionId)) selectionId = selectionId >= 0x7fffffff ? 1 : selectionId + 1;
+      box.box_size_id = selectionId;
+      usedIds.add(selectionId);
+    }
+    return boxes as ShipbubbleBox[];
+  }
+
+  private boxFingerprint(box: Omit<ShipbubbleBox, "box_size_id" | "provider_box_size_id"> & { box_size_id?: number; provider_box_size_id?: number | null }): string {
+    return [box.name, box.length, box.width, box.height, box.max_weight].join(":").toLowerCase();
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
