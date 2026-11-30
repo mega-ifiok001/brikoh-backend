@@ -167,7 +167,7 @@ export async function updateDeliveryOption(
   if (existing === null) {
     throw new AppError(404, "NOT_FOUND", "Delivery option not found");
   }
-  if (existing.provider !== "MANUAL") {
+  if (existing.provider === "SHIPBUBBLE") {
     throw new AppError(409, "SYSTEM_MANAGED_DELIVERY_OPTION", "This delivery option is managed by Brikoh");
   }
   if (data.name !== undefined) {
@@ -229,7 +229,7 @@ export async function deleteDeliveryOption(
   if (existing === null) {
     throw new AppError(404, "NOT_FOUND", "Delivery option not found");
   }
-  if (existing.provider !== "MANUAL") {
+  if (existing.provider === "SHIPBUBBLE") {
     throw new AppError(409, "SYSTEM_MANAGED_DELIVERY_OPTION", "This delivery option is managed by Brikoh");
   }
   await prisma.$transaction(async (tx) => {

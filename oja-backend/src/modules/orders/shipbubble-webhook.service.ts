@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { Prisma } from "../../../generated/prisma/client.js";
+import type { Prisma } from "../../../generated/prisma/client.js";
 import { AppError } from "../../lib/AppError.js";
 import { getPrismaClient } from "../../lib/prisma.js";
 
