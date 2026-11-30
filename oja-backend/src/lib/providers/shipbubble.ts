@@ -2,7 +2,20 @@ import { AppError } from "../AppError.js";
 import { env } from "../../config/env.js";
 
 const API_BASE = "https://api.shipbubble.com/v1";
-export type ShipbubblePackageSize = "SMALL" | "MEDIUM" | "LARGE";
+
+export interface ShipbubbleCategory {
+  category_id: number;
+  category: string;
+}
+
+export interface ShipbubbleBox {
+  box_size_id: number;
+  name: string;
+  length: number;
+  width: number;
+  height: number;
+  max_weight: number;
+}
 
 export class ShipbubbleApiError extends Error {
   constructor(
@@ -42,25 +55,21 @@ export class ShipbubbleClient {
     }
   }
 
-  /** Platform-owned parcel presets; no per-product dimensions are needed. */
-  quoteDefaults(size: ShipbubblePackageSize): { categoryId: number; length: number; width: number; height: number } | null {
-    const dimensions = {
-      SMALL: [env.SHIPBUBBLE_SMALL_LENGTH_CM, env.SHIPBUBBLE_SMALL_WIDTH_CM, env.SHIPBUBBLE_SMALL_HEIGHT_CM],
-      MEDIUM: [env.SHIPBUBBLE_MEDIUM_LENGTH_CM, env.SHIPBUBBLE_MEDIUM_WIDTH_CM, env.SHIPBUBBLE_MEDIUM_HEIGHT_CM],
-      LARGE: [env.SHIPBUBBLE_LARGE_LENGTH_CM, env.SHIPBUBBLE_LARGE_WIDTH_CM, env.SHIPBUBBLE_LARGE_HEIGHT_CM],
-    }[size];
-    const [length, width, height] = dimensions;
-    if (env.SHIPBUBBLE_DEFAULT_CATEGORY_ID === undefined || length === undefined || width === undefined || height === undefined) return null;
-    return { categoryId: env.SHIPBUBBLE_DEFAULT_CATEGORY_ID, length, width, height };
-  }
-
   canQuote(): boolean {
     try {
       this.assertConfigured();
-      return (["SMALL", "MEDIUM", "LARGE"] as const).every((size) => this.quoteDefaults(size) !== null);
+      return true;
     } catch {
       return false;
     }
+  }
+
+  fetchCategories(): Promise<ShipbubbleCategory[]> {
+    return this.request("/shipping/labels/categories");
+  }
+
+  fetchBoxes(): Promise<ShipbubbleBox[]> {
+    return this.request("/shipping/labels/boxes");
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {

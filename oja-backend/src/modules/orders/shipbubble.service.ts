@@ -2,7 +2,6 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { AppError } from "../../lib/AppError.js";
 import { ShipbubbleApiError, shipbubbleClient } from "../../lib/providers/shipbubble.js";
 import { getPrismaClient } from "../../lib/prisma.js";
-import { env } from "../../config/env.js";
 import { assertCartAvailable, aggregateCartItems, effectiveUnitPrice, loadCartContext } from "./service.js";
 import { destinationFingerprint, cartFingerprint, addressFingerprint } from "./shipbubble-fingerprint.js";
 import { shipbubbleRatesSchema, type ShipbubbleRatesInput } from "./schemas.js";
@@ -10,13 +9,6 @@ import { validateOrThrow } from "../../lib/validate.js";
 import type { CartContext, CartEntry } from "./service.js";
 
 const QUOTE_TTL_MS = 15 * 60_000;
-type PackageSize = "SMALL" | "MEDIUM" | "LARGE";
-
-function estimatePackageSize(totalWeightKg: number): PackageSize {
-  if (totalWeightKg <= env.SHIPBUBBLE_SMALL_MAX_WEIGHT_KG) return "SMALL";
-  if (totalWeightKg <= env.SHIPBUBBLE_MEDIUM_MAX_WEIGHT_KG) return "MEDIUM";
-  return "LARGE";
-}
 
 function localPickupDate(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -117,18 +109,42 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
     throw new AppError(409, "SHIPPING_WEIGHT_REQUIRED", "Live courier prices are unavailable because a cart product is missing its shipping weight; choose manual delivery or pickup");
   }
 
+  const missingShippingDetails = [...quantities.values()].filter((line) => {
+    const product = context.byId.get(line.productId)!;
+    return product.shipbubbleCategoryId === null || product.shipbubbleBoxSizeId === null;
+  });
+  if (missingShippingDetails.length > 0) {
+    throw new AppError(409, "SHIPBUBBLE_PRODUCT_DETAILS_REQUIRED", "Live courier prices are unavailable because a product is missing its Shipbubble category or package size; choose manual delivery or pickup");
+  }
+
   const totalWeightKg = [...quantities.values()].reduce((sum, line) => {
     const weight = Number(context.byId.get(line.productId)!.shippingWeightKg!.toString());
     return sum + weight * line.quantity;
   }, 0);
-  const estimatedPackageSize = estimatePackageSize(totalWeightKg);
-  const sizeOrder: PackageSize[] = ["SMALL", "MEDIUM", "LARGE"];
-  const packageSize = input.packageSize ?? estimatedPackageSize;
-  if (sizeOrder.indexOf(packageSize) < sizeOrder.indexOf(estimatedPackageSize)) {
-    throw new AppError(422, "PACKAGE_SIZE_TOO_SMALL", `This cart needs at least a ${estimatedPackageSize.toLowerCase()} parcel based on its total weight`);
+  const providerBoxes = await shipbubbleClient.fetchBoxes();
+  const cartLines = [...quantities.values()];
+  const categoryIds = new Set(cartLines.map((line) => context.byId.get(line.productId)!.shipbubbleCategoryId!));
+  if (categoryIds.size !== 1) {
+    throw new AppError(409, "SHIPBUBBLE_MIXED_CATEGORIES", "Shipbubble can quote one package category per order; split this cart or choose manual delivery or pickup");
   }
-  const packageDefaults = shipbubbleClient.quoteDefaults(packageSize);
-  if (packageDefaults === null) throw new AppError(503, "SHIPBUBBLE_NOT_CONFIGURED", `Brikoh has not configured the ${packageSize.toLowerCase()} Shipbubble parcel preset`);
+  const boxDetails = cartLines.map((line) => {
+    const product = context.byId.get(line.productId)!;
+    const box = providerBoxes.find((item) => item.box_size_id === product.shipbubbleBoxSizeId);
+    if (box === undefined) throw new AppError(409, "SHIPBUBBLE_PACKAGE_SIZE_UNAVAILABLE", `The package size saved for ${product.name} is no longer available; update the product shipping details`);
+    return { line, product, box };
+  });
+  const packageDimension = {
+    length: Math.max(...boxDetails.map(({ box }) => box.length)),
+    width: Math.max(...boxDetails.map(({ box }) => box.width)),
+    height: boxDetails.reduce((total, { line, box }) => total + box.height * line.quantity, 0),
+  };
+  const packageSizeNames = [...new Set(boxDetails.map(({ box }) => box.name))];
+  const packageSize = packageSizeNames.length === 1 ? packageSizeNames[0]! : "Combined parcel";
+  const packageMaxWeightKg = Math.max(...boxDetails.map(({ box }) => box.max_weight));
+  if (totalWeightKg > packageMaxWeightKg) {
+    throw new AppError(409, "SHIPBUBBLE_PACKAGE_WEIGHT_EXCEEDED", "This cart is heavier than the selected product package allows; update product package sizes or choose manual delivery or pickup");
+  }
+  const categoryId = categoryIds.values().next().value as number;
 
   const receiverCode = await validatedAddressCode(storeId, {
     name: input.customer.name,
@@ -152,13 +168,9 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
       sender_address_code: senderCode,
       reciever_address_code: receiverCode,
       pickup_date: localPickupDate(),
-      category_id: packageDefaults.categoryId,
+      category_id: categoryId,
       package_items: packageItems,
-      package_dimension: {
-        length: packageDefaults.length,
-        width: packageDefaults.width,
-        height: packageDefaults.height,
-      },
+      package_dimension: packageDimension,
       ...(input.deliveryInstructions ? { delivery_instructions: input.deliveryInstructions } : {}),
     });
   } catch (error) {
@@ -198,7 +210,7 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   }
 
   const [cartHash, destinationHash] = [
-    cartFingerprint(quantities, context, { ...packageDefaults, packageSize }, (line, ctx) => effectiveUnitPrice(line, ctx).toFixed(2)),
+    cartFingerprint(quantities, context, { categoryId, ...packageDimension, packageSize }, (line, ctx) => effectiveUnitPrice(line, ctx).toFixed(2)),
     destinationFingerprint({
       name: input.customer.name,
       email: input.customer.email,
@@ -234,7 +246,7 @@ export interface SelectedShipbubbleRate {
   customerFee: string;
   providerFee: string;
   currency: string;
-  packageSize: PackageSize;
+  packageSize: string;
 }
 
 export async function verifyShipbubbleCheckoutQuote(input: {
@@ -259,10 +271,25 @@ export async function verifyShipbubbleCheckoutQuote(input: {
     select: { id: true, requestToken: true, packageSize: true, cartFingerprint: true, destinationFingerprint: true, courierRates: true },
   });
   if (quote === null) throw new AppError(409, "SHIPBUBBLE_QUOTE_EXPIRED", "Delivery rates expired; request updated rates");
-  const packageSize = quote.packageSize as PackageSize;
-  const config = shipbubbleClient.quoteDefaults(packageSize);
-  if (config === null) throw new AppError(503, "SHIPBUBBLE_NOT_CONFIGURED", "Brikoh has not configured the quoted Shipbubble parcel preset");
-  const currentCartHash = cartFingerprint(quantities, context, { ...config, packageSize }, (line, ctx) => effectiveUnitPrice(line, ctx).toFixed(2));
+  const providerBoxes = await shipbubbleClient.fetchBoxes();
+  const cartLines = [...quantities.values()];
+  const categoryIds = new Set(cartLines.map((line) => context.byId.get(line.productId)!.shipbubbleCategoryId!));
+  if (categoryIds.size !== 1) throw new AppError(409, "SHIPBUBBLE_MIXED_CATEGORIES", "Shipbubble can quote one package category per order");
+  const boxDetails = cartLines.map((line) => {
+    const product = context.byId.get(line.productId)!;
+    const box = providerBoxes.find((item) => item.box_size_id === product.shipbubbleBoxSizeId);
+    if (box === undefined) throw new AppError(409, "SHIPBUBBLE_PACKAGE_SIZE_UNAVAILABLE", "A product package size is no longer available; request updated rates");
+    return { line, box };
+  });
+  const packageDimension = {
+    length: Math.max(...boxDetails.map(({ box }) => box.length)),
+    width: Math.max(...boxDetails.map(({ box }) => box.width)),
+    height: boxDetails.reduce((total, { line, box }) => total + box.height * line.quantity, 0),
+  };
+  const packageSizeNames = [...new Set(boxDetails.map(({ box }) => box.name))];
+  const packageSize = packageSizeNames.length === 1 ? packageSizeNames[0]! : "Combined parcel";
+  const categoryId = categoryIds.values().next().value as number;
+  const currentCartHash = cartFingerprint(quantities, context, { categoryId, ...packageDimension, packageSize }, (line, ctx) => effectiveUnitPrice(line, ctx).toFixed(2));
   const currentDestinationHash = destinationFingerprint(destination);
   if (quote.cartFingerprint !== currentCartHash || quote.destinationFingerprint !== currentDestinationHash) {
     throw new AppError(409, "SHIPBUBBLE_QUOTE_MISMATCH", "Cart or delivery details changed; request updated rates");

@@ -6,6 +6,7 @@ import { logStoreActivity } from "../activity/service.js";
 import { enforceProductCap } from "../subscriptions/service.js";
 import { scheduleProductImageCleanup } from "../uploads/cleanup.js";
 import { recordInitialStockChanges } from "./ledger.service.js";
+import { validateShipbubbleProductSelection } from "./shipping-options.service.js";
 import {
   createProductSchema,
   listProductsParamsSchema,
@@ -249,6 +250,11 @@ export async function createProduct(
   await enforceProductCap(storeId);
   const prisma = getPrismaClient();
   const { variants, options, initialStock, categoryId, unitId, ...fields } = data;
+  await validateShipbubbleProductSelection(
+    fields.shipbubbleCategoryId ?? null,
+    fields.shipbubbleBoxSizeId ?? null,
+    fields.shippingWeightKg == null ? null : Number(fields.shippingWeightKg),
+  );
   const refs = await resolveCatalogRefs(prisma, storeId, { categoryId, unitId });
 
   const productId = await prisma.$transaction(async (tx) => {
@@ -452,6 +458,9 @@ export interface PublicProductListItem {
   options: PublicProductOption[];
   variants: PublicProductVariant[];
   stockStatus: StockStatus;
+  shippingWeightKg: string | null;
+  shipbubbleCategoryId: number | null;
+  shipbubbleBoxSizeId: number | null;
 }
 
 export interface PublicProductListResult {
@@ -519,6 +528,9 @@ function mapPublicProduct(row: PublicProductRow): PublicProductListItem {
     options,
     variants,
     stockStatus: productStockStatus(row),
+    shippingWeightKg: row.shippingWeightKg?.toFixed(3) ?? null,
+    shipbubbleCategoryId: row.shipbubbleCategoryId,
+    shipbubbleBoxSizeId: row.shipbubbleBoxSizeId,
   };
 }
 
@@ -643,6 +655,24 @@ export async function updateProduct(
   const prisma = getPrismaClient();
   const { categoryId, unitId, ...fields } = data;
   const refs = await resolveCatalogRefs(prisma, storeId, { categoryId, unitId });
+  if (
+    fields.shipbubbleCategoryId !== undefined ||
+    fields.shipbubbleBoxSizeId !== undefined ||
+    fields.shippingWeightKg !== undefined
+  ) {
+    const existingShipping = await prisma.product.findFirst({
+      where: { id: productId, storeId, deletedAt: null },
+      select: { shipbubbleCategoryId: true, shipbubbleBoxSizeId: true, shippingWeightKg: true },
+    });
+    if (existingShipping === null) throw new AppError(404, "NOT_FOUND", "Product not found");
+    await validateShipbubbleProductSelection(
+      fields.shipbubbleCategoryId === undefined ? existingShipping.shipbubbleCategoryId : fields.shipbubbleCategoryId,
+      fields.shipbubbleBoxSizeId === undefined ? existingShipping.shipbubbleBoxSizeId : fields.shipbubbleBoxSizeId,
+      fields.shippingWeightKg === undefined
+        ? (existingShipping.shippingWeightKg === null ? null : Number(existingShipping.shippingWeightKg.toString()))
+        : (fields.shippingWeightKg === null ? null : Number(fields.shippingWeightKg)),
+    );
+  }
 
   // When images or the cover photo are being replaced, capture the
   // current references BEFORE the write so the removed assets can be

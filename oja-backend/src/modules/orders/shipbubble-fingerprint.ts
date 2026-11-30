@@ -10,7 +10,7 @@ export function cartFingerprint(
   context: CartContext,
   configuration: {
     categoryId: number;
-    packageSize: "SMALL" | "MEDIUM" | "LARGE";
+    packageSize: string;
     length: number;
     width: number;
     height: number;
@@ -26,6 +26,8 @@ export function cartFingerprint(
         quantity: entry.quantity,
         unitAmount: priceOf(entry, context),
         unitWeightKg: product.shippingWeightKg?.toFixed(3) ?? null,
+        shipbubbleCategoryId: product.shipbubbleCategoryId,
+        shipbubbleBoxSizeId: product.shipbubbleBoxSizeId,
       };
     })
     .sort((a, b) => `${a.productId}:${a.variantId ?? ""}`.localeCompare(`${b.productId}:${b.variantId ?? ""}`));

@@ -112,7 +112,6 @@ export const shipbubbleRatesSchema = z.object({
   deliveryState: z.string().trim().min(1).max(120),
   deliveryPhone: z.string().trim().min(1).max(30),
   deliveryInstructions: z.string().trim().max(500).optional(),
-  packageSize: z.enum(["SMALL", "MEDIUM", "LARGE"]).optional(),
 }).strict();
 export type ShipbubbleRatesInput = z.infer<typeof shipbubbleRatesSchema>;
 

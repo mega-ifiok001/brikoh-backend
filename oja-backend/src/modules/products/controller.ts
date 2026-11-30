@@ -18,6 +18,7 @@ import {
   updateProductVariant,
 } from "./service.js";
 import { stockAdjustmentSchema } from "./schemas.js";
+import { getShipbubbleProductOptions } from "./shipping-options.service.js";
 
 function requireTenant(req: Request): { storeId: string; staffMemberId?: string } {
   const tenant = req.tenant;
@@ -61,6 +62,19 @@ export async function listProductsHandler(
     const { storeId } = requireTenant(req);
     const result = await listProducts(storeId, req.query);
     res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /api/dashboard/products/shipping-options */
+export async function getProductShippingOptionsHandler(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    res.status(200).json(await getShipbubbleProductOptions());
   } catch (err) {
     next(err);
   }

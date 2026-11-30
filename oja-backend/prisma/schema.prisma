@@ -655,6 +655,10 @@ model Product {
   // Per-unit shipping weight in kilograms for live Shipbubble rates.
   // Optional for manual-only products; Shipbubble checkout requires it.
   shippingWeightKg  Decimal?      @db.Decimal(10, 3)
+  // Shipbubble catalog values selected once when the merchant creates the
+  // product; the provider catalog supplies its category and parcel box.
+  shipbubbleCategoryId Int?
+  shipbubbleBoxSizeId  Int?
   // Stock-alert trigger: when cached stock drops to or below this value
   // after a decrement, a LOW_STOCK notification is raised (notifications
   // module). Null = no alerts for this product.
@@ -1224,7 +1228,7 @@ model Order {
   deliveryPhone        String?         @db.VarChar(30)
   deliveryInstructions String?         @db.VarChar(500)
   deliveryProvider     String?         @db.VarChar(40)
-  shipbubblePackageSize String?        @db.VarChar(10)
+  shipbubblePackageSize String?        @db.VarChar(100)
   shipbubbleCourierId  String?         @db.VarChar(100)
   shipbubbleServiceCode String?        @db.VarChar(100)
   shipbubbleRateQuoteId String?        @unique @db.Uuid
@@ -1301,7 +1305,7 @@ model ShipbubbleRateQuote {
   storeId                String   @db.Uuid
   store                  Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
   requestToken           String   @db.VarChar(200)
-  packageSize            String   @default("MEDIUM") @db.VarChar(10)
+  packageSize            String   @db.VarChar(100)
   deliveryOptionId       String?  @db.Uuid
   deliveryOption         DeliveryOption? @relation(fields: [deliveryOptionId], references: [id], onDelete: Cascade)
   cartFingerprint        String   @db.VarChar(64)

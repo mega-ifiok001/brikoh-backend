@@ -141,20 +141,6 @@ const envSchema = z.object({
   SHIPBUBBLE_MODE: z.enum(["sandbox", "live"]).default("sandbox"),
   SHIPBUBBLE_ENABLE_LIVE: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   SHIPBUBBLE_WEBHOOK_SECRET: z.string().min(32).optional(),
-  // Platform-owned Shipbubble category and parcel presets. Merchants do not
-  // configure Shipbubble; sender address comes from their default branch.
-  SHIPBUBBLE_DEFAULT_CATEGORY_ID: z.coerce.number().int().positive().optional(),
-  SHIPBUBBLE_SMALL_LENGTH_CM: z.coerce.number().positive().optional(),
-  SHIPBUBBLE_SMALL_WIDTH_CM: z.coerce.number().positive().optional(),
-  SHIPBUBBLE_SMALL_HEIGHT_CM: z.coerce.number().positive().optional(),
-  SHIPBUBBLE_MEDIUM_LENGTH_CM: z.coerce.number().positive().optional(),
-  SHIPBUBBLE_MEDIUM_WIDTH_CM: z.coerce.number().positive().optional(),
-  SHIPBUBBLE_MEDIUM_HEIGHT_CM: z.coerce.number().positive().optional(),
-  SHIPBUBBLE_LARGE_LENGTH_CM: z.coerce.number().positive().optional(),
-  SHIPBUBBLE_LARGE_WIDTH_CM: z.coerce.number().positive().optional(),
-  SHIPBUBBLE_LARGE_HEIGHT_CM: z.coerce.number().positive().optional(),
-  SHIPBUBBLE_SMALL_MAX_WEIGHT_KG: z.coerce.number().positive().default(2),
-  SHIPBUBBLE_MEDIUM_MAX_WEIGHT_KG: z.coerce.number().positive().default(10),
 });
 
 export type Env = z.infer<typeof envSchema>;

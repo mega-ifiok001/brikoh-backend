@@ -7,13 +7,40 @@ storefront automatically includes a `SHIPBUBBLE` delivery choice. Manual
 delivery and pickup choices configured by the merchant remain available.
 
 Brikoh derives the sender contact from the store owner and sender address from
-the store's Main Branch. Product `shippingWeightKg` remains ordinary product
-shipping information because Shipbubble needs package weight for live rates.
-Merchants do not enter length, width, or height for every product. Brikoh
-configures small, medium, and large parcel presets once on the backend. The
-backend totals product weights and estimates a parcel size (`<= 2 kg` small,
-`<= 10 kg` medium, over `10 kg` large by default). Checkout may request a
-larger size when needed, but cannot request one smaller than the estimate.
+the store's Main Branch. Each product stores its `shippingWeightKg`,
+Shipbubble `shipbubbleCategoryId`, and `shipbubbleBoxSizeId`. Merchants select
+a category and named package size from Shipbubble's catalog when creating or
+editing a product; Brikoh obtains the corresponding dimensions from that
+catalog, so the merchant does not enter length, width, or height.
+
+For a multi-product cart, all products must have the same Shipbubble category.
+Brikoh calculates one parcel with the largest selected length and width, and
+stacks selected box heights according to quantity. Missing weights, missing
+shipping settings, or mixed categories prevent live rates; manual delivery
+and pickup remain available.
+
+The dashboard loads category and package-size choices from
+`GET /api/dashboard/products/shipping-options`:
+
+```json
+{
+  "categories": [{ "id": 20754594, "name": "Light weight items" }],
+  "packageSizes": [{
+    "id": 44174253,
+    "name": "medium box",
+    "lengthCm": 20,
+    "widthCm": 20,
+    "heightCm": 10,
+    "maxWeightKg": 20
+  }]
+}
+```
+
+Send the selected `id` values with product create/update as
+`shipbubbleCategoryId` and `shipbubbleBoxSizeId`. These are Shipbubble's IDs,
+not Brikoh's merchant category ID. Product weight continues to use
+`shippingWeightKg` in kilograms. The backend validates the IDs and rejects a
+box that is too small for the product's entered weight.
 
 ## Customer flow
 
@@ -21,11 +48,10 @@ larger size when needed, but cannot request one smaller than the estimate.
    Shipbubble appears with `id: "shipbubble"` and `provider: "SHIPBUBBLE"`.
 2. After the customer enters delivery details and selects Shipbubble, call
    `POST /api/public/checkout/:subdomain/shipping-rates` with
-   `deliveryOptionId: "shipbubble"` and the current cart/address. Optionally
-   pass `packageSize: "SMALL" | "MEDIUM" | "LARGE"` to request a larger box
-   than the automatic estimate.
+   `deliveryOptionId: "shipbubble"` and the current cart/address.
 3. Show the returned live courier choices and fee. The response includes the
-   `packageSize` used and `estimatedWeightKg`. The customer selects a courier.
+   package name (or `Combined parcel`) and `estimatedWeightKg`. The customer
+   selects a courier.
 4. Call `POST /api/public/checkout/:subdomain` with the same cart/address,
    `deliveryOptionId: "shipbubble"`, and the selected `shipbubbleQuoteId`,
    `shipbubbleCourierId`, and `shipbubbleServiceCode`. The backend validates
@@ -36,7 +62,7 @@ larger size when needed, but cannot request one smaller than the estimate.
    order status view.
 
 Quotes expire after 15 minutes, are single-use, and are bound to the cart,
-destination, and selected parcel preset. The order stores
+destination, product category, and product package selections. The order stores
 `shipbubblePackageSize`; the merchant fulfillment response exposes it as
 `packageSize`. If cart or address details change, request new rates. If a
 product lacks `shippingWeightKg`, Shipbubble rates cannot be calculated; set
@@ -49,22 +75,10 @@ delivery and pickup remain available.
 - `SHIPBUBBLE_MODE=sandbox`; live remains blocked unless explicitly approved.
 - `SHIPBUBBLE_ENABLE_LIVE=false` until funding, reconciliation, and refund
   handling are agreed.
-- `SHIPBUBBLE_DEFAULT_CATEGORY_ID`: category ID from Brikoh's Shipbubble
-  account.
-- `SHIPBUBBLE_SMALL_LENGTH_CM`, `SHIPBUBBLE_SMALL_WIDTH_CM`,
-  `SHIPBUBBLE_SMALL_HEIGHT_CM`: Brikoh's small box dimensions in centimetres.
-- `SHIPBUBBLE_MEDIUM_LENGTH_CM`, `SHIPBUBBLE_MEDIUM_WIDTH_CM`,
-  `SHIPBUBBLE_MEDIUM_HEIGHT_CM`: Brikoh's medium box dimensions in centimetres.
-- `SHIPBUBBLE_LARGE_LENGTH_CM`, `SHIPBUBBLE_LARGE_WIDTH_CM`,
-  `SHIPBUBBLE_LARGE_HEIGHT_CM`: Brikoh's large box dimensions in centimetres.
-- `SHIPBUBBLE_SMALL_MAX_WEIGHT_KG` and `SHIPBUBBLE_MEDIUM_MAX_WEIGHT_KG`:
-  optional automatic-sizing cutoffs (defaults: 2 kg and 10 kg).
 - `SHIPBUBBLE_WEBHOOK_SECRET`: random callback URL secret of 32+ characters.
 
 Configure the provider callback as
 `https://<api-host>/api/webhooks/shipbubble/<SHIPBUBBLE_WEBHOOK_SECRET>`.
 Live prices come from Shipbubble; courier prices are never hardcoded. The
-presets describe parcels passed to Shipbubble and should be chosen to match
-Brikoh's real packaging. A larger preset must be selected before requesting
-rates and charging the customer; changes after payment require a new rate and
-an agreed way to collect or absorb any price difference.
+Product shipping details should match the packaging merchants will actually
+use. Changes to the cart or delivery address require requesting fresh rates.
