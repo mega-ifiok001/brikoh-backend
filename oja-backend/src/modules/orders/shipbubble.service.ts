@@ -28,6 +28,7 @@ function toFiniteNumber(value: unknown): number | null {
 
 async function validatedAddressCode(
   storeId: string,
+  addressRole: "merchant_pickup" | "customer_delivery",
   contact: { name: string; email: string; phone: string; address: string },
 ): Promise<number> {
   const fingerprint = addressFingerprint(contact);
@@ -43,7 +44,10 @@ async function validatedAddressCode(
     validated = await shipbubbleClient.validateAddress(contact);
   } catch (error) {
     if (error instanceof ShipbubbleApiError) {
-      throw new AppError(422, "DELIVERY_ADDRESS_UNSUPPORTED", "Shipbubble could not validate this delivery address; choose manual delivery or pickup");
+      if (addressRole === "merchant_pickup") {
+        throw new AppError(422, "SHIPBUBBLE_PICKUP_ADDRESS_INVALID", "Shipbubble could not validate the merchant's pickup address. The merchant should update the store's main branch address.");
+      }
+      throw new AppError(422, "SHIPBUBBLE_CUSTOMER_ADDRESS_INVALID", "Shipbubble could not validate the customer's delivery address. Check the street address, city, state and phone number, or choose manual delivery or pickup.");
     }
     throw error;
   }
@@ -94,7 +98,7 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   const locationSuffix = branchAddress.toLowerCase().includes(store.location.trim().toLowerCase())
     ? ""
     : `, ${store.location.trim()}`;
-  const senderCode = await validatedAddressCode(storeId, {
+  const senderCode = await validatedAddressCode(storeId, "merchant_pickup", {
     name: senderName,
     email: account.email,
     phone: store.businessPhone,
@@ -146,7 +150,7 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   }
   const categoryId = categoryIds.values().next().value as number;
 
-  const receiverCode = await validatedAddressCode(storeId, {
+  const receiverCode = await validatedAddressCode(storeId, "customer_delivery", {
     name: input.customer.name,
     email: input.customer.email,
     phone: input.deliveryPhone,
