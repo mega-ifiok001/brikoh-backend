@@ -31,6 +31,7 @@ import {
   type ListOrdersParams,
 } from "./schemas.js";
 import { verifyShipbubbleCheckoutQuote, type SelectedShipbubbleRate } from "./shipbubble.service.js";
+import { shipbubbleClient } from "../../lib/providers/shipbubble.js";
 
 /**
  * ============================================================
@@ -313,7 +314,7 @@ export async function initiateCheckout(
   // own branchId). A store without a default branch cannot sell.
   const store = await prisma.store.findUnique({
     where: { id: storeId },
-    select: { defaultBranchId: true },
+    select: { defaultBranchId: true, defaultBranch: { select: { address: true } } },
   });
   if (store === null) {
     throw new AppError(404, "NOT_FOUND", "Store not found");
@@ -420,11 +421,12 @@ export async function initiateCheckout(
   // never taken from the client — and the option name + fee + (for a
   // DELIVERY option) the customer's address are frozen on the order.
   const activeOptionCount = await prisma.deliveryOption.count({
-    where: { storeId, isActive: true },
+    where: { storeId, isActive: true, provider: "MANUAL" },
   });
+  const shipbubbleAvailable = shipbubbleClient.canQuote() && Boolean(store.defaultBranch?.address?.trim());
   let deliveryFee = new Prisma.Decimal(0);
   let deliverySnapshot: {
-    deliveryOptionId: string;
+    deliveryOptionId: string | null;
     deliveryKind: "PICKUP" | "DELIVERY";
     deliveryOptionName: string;
     deliveryAddress: string | null;
@@ -444,7 +446,7 @@ export async function initiateCheckout(
     if (data.shipbubbleQuoteId !== undefined || data.shipbubbleCourierId !== undefined || data.shipbubbleServiceCode !== undefined) {
       throw new AppError(400, "VALIDATION_ERROR", "Shipbubble quote fields require a delivery option");
     }
-    if (activeOptionCount > 0) {
+    if (activeOptionCount > 0 || shipbubbleAvailable) {
       throw new AppError(
         409,
         "DELIVERY_OPTION_REQUIRED",
@@ -452,10 +454,18 @@ export async function initiateCheckout(
       );
     }
   } else {
-    const option = await prisma.deliveryOption.findFirst({
-      where: { id: data.deliveryOptionId, storeId, isActive: true },
-      select: { id: true, kind: true, provider: true, name: true, baseFee: true },
-    });
+    const option = data.deliveryOptionId === "shipbubble"
+      ? {
+          id: null,
+          kind: "DELIVERY" as const,
+          provider: "SHIPBUBBLE" as const,
+          name: "Shipbubble delivery",
+          baseFee: new Prisma.Decimal(0),
+        }
+      : await prisma.deliveryOption.findFirst({
+          where: { id: data.deliveryOptionId, storeId, isActive: true, provider: "MANUAL" },
+          select: { id: true, kind: true, provider: true, name: true, baseFee: true },
+        });
     if (option === null) {
       throw new AppError(
         404,
@@ -497,8 +507,6 @@ export async function initiateCheckout(
       ) {
         throw new AppError(400, "SHIPBUBBLE_QUOTE_REQUIRED", "Choose a current Shipbubble courier quote before checkout");
       }
-      const config = await prisma.shipbubbleStoreConfig.findUnique({ where: { storeId } });
-      if (config === null) throw new AppError(409, "SHIPBUBBLE_NOT_CONFIGURED", "This store has not configured Shipbubble");
       selectedShipbubbleRate = await verifyShipbubbleCheckoutQuote({
         storeId,
         optionId: option.id,
@@ -507,7 +515,6 @@ export async function initiateCheckout(
         serviceCode: data.shipbubbleServiceCode,
         quantities,
         context: ctx,
-        config,
         destination: {
           name: data.customer.name,
           email: data.customer.email,

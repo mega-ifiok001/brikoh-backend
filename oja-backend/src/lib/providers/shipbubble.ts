@@ -41,6 +41,33 @@ export class ShipbubbleClient {
     }
   }
 
+  /** Platform configuration needed for quotes; never merchant-controlled. */
+  quoteDefaults(): { categoryId: number; length: number; width: number; height: number } | null {
+    const { SHIPBUBBLE_DEFAULT_CATEGORY_ID, SHIPBUBBLE_DEFAULT_PACKAGE_LENGTH_CM,
+      SHIPBUBBLE_DEFAULT_PACKAGE_WIDTH_CM, SHIPBUBBLE_DEFAULT_PACKAGE_HEIGHT_CM } = env;
+    if (
+      SHIPBUBBLE_DEFAULT_CATEGORY_ID === undefined ||
+      SHIPBUBBLE_DEFAULT_PACKAGE_LENGTH_CM === undefined ||
+      SHIPBUBBLE_DEFAULT_PACKAGE_WIDTH_CM === undefined ||
+      SHIPBUBBLE_DEFAULT_PACKAGE_HEIGHT_CM === undefined
+    ) return null;
+    return {
+      categoryId: SHIPBUBBLE_DEFAULT_CATEGORY_ID,
+      length: SHIPBUBBLE_DEFAULT_PACKAGE_LENGTH_CM,
+      width: SHIPBUBBLE_DEFAULT_PACKAGE_WIDTH_CM,
+      height: SHIPBUBBLE_DEFAULT_PACKAGE_HEIGHT_CM,
+    };
+  }
+
+  canQuote(): boolean {
+    try {
+      this.assertConfigured();
+      return this.quoteDefaults() !== null;
+    } catch {
+      return false;
+    }
+  }
+
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     this.assertConfigured();
 

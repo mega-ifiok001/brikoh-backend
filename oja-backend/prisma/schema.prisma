@@ -498,7 +498,6 @@ model Store {
   walletEntries             WalletEntry[]
   bankAccounts              BankAccount[]
   deliveryOptions           DeliveryOption[]
-  shipbubbleConfig          ShipbubbleStoreConfig?
   shipbubbleAddressCache    ShipbubbleAddressCache[]
   shipbubbleRateQuotes      ShipbubbleRateQuote[]
   shipbubbleShipments       ShipbubbleShipment[]
@@ -1285,19 +1284,6 @@ model OrderFulfillmentEvent {
   @@index([orderId, createdAt])
 }
 
-model ShipbubbleStoreConfig {
-  id                  String   @id @default(uuid(7)) @db.Uuid
-  storeId             String   @unique @db.Uuid
-  store               Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  senderAddressCode   Int
-  categoryId          Int
-  packageLengthCm     Decimal  @db.Decimal(8, 2)
-  packageWidthCm      Decimal  @db.Decimal(8, 2)
-  packageHeightCm     Decimal  @db.Decimal(8, 2)
-  createdAt           DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime @updatedAt @db.Timestamptz(3)
-}
-
 model ShipbubbleAddressCache {
   id               String   @id @default(uuid(7)) @db.Uuid
   storeId          String   @db.Uuid
@@ -1314,8 +1300,8 @@ model ShipbubbleRateQuote {
   storeId                String   @db.Uuid
   store                  Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
   requestToken           String   @db.VarChar(200)
-  deliveryOptionId       String   @db.Uuid
-  deliveryOption         DeliveryOption @relation(fields: [deliveryOptionId], references: [id], onDelete: Cascade)
+  deliveryOptionId       String?  @db.Uuid
+  deliveryOption         DeliveryOption? @relation(fields: [deliveryOptionId], references: [id], onDelete: Cascade)
   cartFingerprint        String   @db.VarChar(64)
   destinationFingerprint String   @db.VarChar(64)
   courierRates           Json

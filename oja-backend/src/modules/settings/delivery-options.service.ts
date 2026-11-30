@@ -82,7 +82,9 @@ export async function listDeliveryOptions(storeId: string): Promise<DeliveryOpti
     include: optionInclude,
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
   });
-  return (rows as unknown as OptionRow[]).map(toView);
+  return (rows as unknown as OptionRow[])
+    .filter((row) => row.provider !== "SHIPBUBBLE")
+    .map(toView);
 }
 
 /** Validates a pickupLocationId belongs to the store (404 otherwise). */
@@ -106,9 +108,6 @@ export async function createDeliveryOption(
   staffMemberId?: string,
 ): Promise<DeliveryOptionView> {
   const data = validateOrThrow(deliveryOptionCreateSchema, input) as DeliveryOptionCreateInput;
-  if (data.provider === "SHIPBUBBLE" && data.kind !== "DELIVERY") {
-    throw new AppError(400, "VALIDATION_ERROR", "Shipbubble can only be used for DELIVERY options");
-  }
   const prisma = getPrismaClient();
 
   const clash = await prisma.deliveryOption.findFirst({
@@ -130,9 +129,9 @@ export async function createDeliveryOption(
         storeId,
         name: data.name,
         kind: data.kind,
-        provider: data.provider ?? "MANUAL",
+        provider: "MANUAL",
         description: data.description ?? null,
-        baseFee: data.provider === "SHIPBUBBLE" ? "0.00" : (data.baseFee ?? "0.00"),
+        baseFee: data.baseFee ?? "0.00",
         isActive: data.isActive ?? true,
         sortOrder: data.sortOrder ?? 0,
         pickupLocationId: data.pickupLocationId ?? null,
@@ -168,10 +167,8 @@ export async function updateDeliveryOption(
   if (existing === null) {
     throw new AppError(404, "NOT_FOUND", "Delivery option not found");
   }
-  const nextKind = data.kind ?? existing.kind;
-  const nextProvider = data.provider ?? existing.provider;
-  if (nextProvider === "SHIPBUBBLE" && nextKind !== "DELIVERY") {
-    throw new AppError(400, "VALIDATION_ERROR", "Shipbubble can only be used for DELIVERY options");
+  if (existing.provider !== "MANUAL") {
+    throw new AppError(409, "SYSTEM_MANAGED_DELIVERY_OPTION", "This delivery option is managed by Brikoh");
   }
   if (data.name !== undefined) {
     const clash = await prisma.deliveryOption.findFirst({
@@ -194,11 +191,8 @@ export async function updateDeliveryOption(
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.kind !== undefined ? { kind: data.kind } : {}),
-        ...(data.provider !== undefined ? { provider: data.provider } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
-        ...(data.baseFee !== undefined || data.provider === "SHIPBUBBLE"
-          ? { baseFee: nextProvider === "SHIPBUBBLE" ? "0.00" : data.baseFee }
-          : {}),
+        ...(data.baseFee !== undefined ? { baseFee: data.baseFee } : {}),
         ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
         ...(data.sortOrder !== undefined ? { sortOrder: data.sortOrder } : {}),
         ...(data.pickupLocationId !== undefined
@@ -230,10 +224,13 @@ export async function deleteDeliveryOption(
   const prisma = getPrismaClient();
   const existing = await prisma.deliveryOption.findFirst({
     where: { id: optionId, storeId },
-    select: { id: true },
+    select: { id: true, provider: true },
   });
   if (existing === null) {
     throw new AppError(404, "NOT_FOUND", "Delivery option not found");
+  }
+  if (existing.provider !== "MANUAL") {
+    throw new AppError(409, "SYSTEM_MANAGED_DELIVERY_OPTION", "This delivery option is managed by Brikoh");
   }
   await prisma.$transaction(async (tx) => {
     await tx.deliveryOption.delete({ where: { id: optionId } });

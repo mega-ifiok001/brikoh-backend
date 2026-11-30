@@ -62,7 +62,10 @@ export const checkoutSchema = z
     // enforced in the service, which knows the store's options and their
     // kinds. The fee always comes from the option's baseFee — never a
     // client-supplied amount.
-    deliveryOptionId: z.string().uuid("deliveryOptionId must be a valid UUID").optional(),
+    deliveryOptionId: z.union([
+      z.string().uuid("deliveryOptionId must be a valid UUID"),
+      z.literal("shipbubble"),
+    ]).optional(),
     shipbubbleQuoteId: z.string().uuid("shipbubbleQuoteId must be a valid UUID").optional(),
     shipbubbleCourierId: z.string().trim().min(1).max(100).optional(),
     shipbubbleServiceCode: z.string().trim().min(1).max(100).optional(),
@@ -103,7 +106,7 @@ export type CheckoutInput = z.infer<typeof checkoutSchema>;
 export const shipbubbleRatesSchema = z.object({
   customer: checkoutCustomerSchema,
   items: checkoutSchema.shape.items,
-  deliveryOptionId: z.string().uuid(),
+  deliveryOptionId: z.union([z.string().uuid(), z.literal("shipbubble")]),
   deliveryAddress: z.string().trim().min(1).max(500),
   deliveryCity: z.string().trim().min(1).max(120),
   deliveryState: z.string().trim().min(1).max(120),

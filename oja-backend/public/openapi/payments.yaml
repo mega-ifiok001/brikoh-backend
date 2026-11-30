@@ -515,7 +515,10 @@ components:
         discountCode: { type: string, minLength: 3, maxLength: 40, pattern: '^[A-Za-z0-9-]+$' }
         paymentMethod: { type: string, enum: [paystack, bank_transfer], default: paystack }
         origin: { type: string, enum: [DIRECT, SOCIAL, MARKETPLACE, REFERRAL] }
-        deliveryOptionId: { type: string, format: uuid }
+        deliveryOptionId: { oneOf: [{ type: string, format: uuid }, { type: string, enum: [shipbubble] }], description: "Use 'shipbubble' for Brikoh's automatic Shipbubble delivery option." }
+        shipbubbleQuoteId: { type: string, format: uuid }
+        shipbubbleCourierId: { type: string }
+        shipbubbleServiceCode: { type: string }
         deliveryAddress: { type: string, maxLength: 500 }
         deliveryCity: { type: string, maxLength: 120 }
         deliveryState: { type: string, maxLength: 120 }

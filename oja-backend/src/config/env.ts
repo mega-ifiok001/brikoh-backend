@@ -141,6 +141,12 @@ const envSchema = z.object({
   SHIPBUBBLE_MODE: z.enum(["sandbox", "live"]).default("sandbox"),
   SHIPBUBBLE_ENABLE_LIVE: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   SHIPBUBBLE_WEBHOOK_SECRET: z.string().min(32).optional(),
+  // Platform-owned defaults used to quote shipments. Merchants do not
+  // configure Shipbubble; sender address comes from their default branch.
+  SHIPBUBBLE_DEFAULT_CATEGORY_ID: z.coerce.number().int().positive().optional(),
+  SHIPBUBBLE_DEFAULT_PACKAGE_LENGTH_CM: z.coerce.number().positive().optional(),
+  SHIPBUBBLE_DEFAULT_PACKAGE_WIDTH_CM: z.coerce.number().positive().optional(),
+  SHIPBUBBLE_DEFAULT_PACKAGE_HEIGHT_CM: z.coerce.number().positive().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

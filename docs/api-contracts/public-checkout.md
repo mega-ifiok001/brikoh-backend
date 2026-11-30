@@ -31,7 +31,7 @@ Body:
   "discountCode": "string? — optional; an active, in-window discount code of the store (`dashboard-discounts.md`)",
   "origin": "\"DIRECT\" | \"SOCIAL\" | \"MARKETPLACE\" | \"REFERRAL\"? — optional; how the buyer reached the storefront",
   "paymentMethod": "\"paystack\" | \"bank_transfer\"? — optional; defaults to \"paystack\"",
-  "deliveryOptionId": "string? — the chosen delivery option (`dashboard-delivery-options.md`); REQUIRED when the store has any active option",
+  "deliveryOptionId": "string? — chosen `id` from the storefront; use `shipbubble` for the automatic Shipbubble choice; REQUIRED when delivery options are shown",
   "shipbubbleQuoteId": "string? — required for SHIPBUBBLE; returned by the shipping-rates endpoint",
   "shipbubbleCourierId": "string? — selected courier ID returned by shipping-rates",
   "shipbubbleServiceCode": "string? — selected service code returned by shipping-rates",
@@ -82,16 +82,17 @@ Notes:
   onboarding): `NGN | USD | GHS | KES | ZAR`. It is never client-supplied.
   All supported currencies use a 2-decimal minor unit (kobo/pesewa/cent),
   so the server's ×100 amount conversion is exact for every one of them.
-- **Delivery**: the buyer picks one of the store's active delivery options
-  (`dashboard-delivery-options.md`). When the store has at least one active
-  option, `deliveryOptionId` is **required** (`409 DELIVERY_OPTION_REQUIRED`);
-  it must be an active option of the store (`404 DELIVERY_OPTION_NOT_FOUND`).
+- **Delivery**: the buyer picks one of the active delivery options returned
+  by the storefront. When options are available, `deliveryOptionId` is
+  **required** (`409 DELIVERY_OPTION_REQUIRED`); it must be a manual option
+  belonging to the store or the automatic `"shipbubble"` choice.
   For a `DELIVERY`-kind option, `deliveryAddress`, `deliveryCity`,
   `deliveryState`, and `deliveryPhone` are all required (missing any →
   `400 DELIVERY_DETAILS_REQUIRED`); `deliveryInstructions` is optional. A
   `PICKUP` option needs none of these — its location lives on the option
   itself. For MANUAL/PICKUP, the **fee** is the option's own `baseFee`; for
-  SHIPBUBBLE, it comes from the selected, unexpired server quote. A
+  `deliveryOptionId: "shipbubble"`, it comes from the selected, unexpired
+  server quote. Request rates first using `shipbubble-integration.md`. A
   client-supplied fee is never trusted. The option name, fee, and address are
   frozen on the order. SHIPBUBBLE quotes expire after 15 minutes and are
   single-use; cart or destination changes require a new quote.
@@ -177,7 +178,7 @@ Notes:
 | `400`  | `DISCOUNT_UNAVAILABLE` — the `discountCode` is not active or is outside its validity window |
 | `404`  | `DISCOUNT_NOT_FOUND` — the `discountCode` is not a discount of this store |
 | `409`  | `DELIVERY_OPTION_REQUIRED` — the store has active delivery options but none was chosen |
-| `404`  | `DELIVERY_OPTION_NOT_FOUND` — `deliveryOptionId` is unknown, inactive, or another store's |
+| `404`  | `DELIVERY_OPTION_NOT_FOUND` — `deliveryOptionId` is unknown, inactive, or another store's; for Shipbubble use the automatic `shipbubble` ID from the storefront |
 | `400`  | `DELIVERY_DETAILS_REQUIRED` — a `DELIVERY`-kind option was chosen but address, city, state, or phone is missing |
 | `409`  | `PAYMENT_NOT_CONFIGURED` — the store has no payment credentials saved |
 | `409`  | `BANK_ACCOUNT_NOT_CONFIGURED` — `paymentMethod: "bank_transfer"` but the store has no default merchant bank account |

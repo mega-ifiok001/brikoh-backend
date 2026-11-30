@@ -10,9 +10,9 @@ export function cartFingerprint(
   context: CartContext,
   configuration: {
     categoryId: number;
-    packageLengthCm: { toFixed(n: number): string };
-    packageWidthCm: { toFixed(n: number): string };
-    packageHeightCm: { toFixed(n: number): string };
+    length: number;
+    width: number;
+    height: number;
   },
   priceOf: (entry: CartEntry, context: CartContext) => string,
 ): string {
@@ -31,9 +31,9 @@ export function cartFingerprint(
   return hash({
     lines,
     categoryId: configuration.categoryId,
-    packageLengthCm: configuration.packageLengthCm.toFixed(2),
-    packageWidthCm: configuration.packageWidthCm.toFixed(2),
-    packageHeightCm: configuration.packageHeightCm.toFixed(2),
+    packageLengthCm: configuration.length.toFixed(2),
+    packageWidthCm: configuration.width.toFixed(2),
+    packageHeightCm: configuration.height.toFixed(2),
   });
 }
 

@@ -26,16 +26,10 @@ function toFiniteNumber(value: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-async function receiverAddressCode(
+async function validatedAddressCode(
   storeId: string,
-  input: ShipbubbleRatesInput,
+  contact: { name: string; email: string; phone: string; address: string },
 ): Promise<number> {
-  const contact = {
-    name: input.customer.name,
-    email: input.customer.email,
-    phone: input.deliveryPhone,
-    address: `${input.deliveryAddress}, ${input.deliveryCity}, ${input.deliveryState}, Nigeria`,
-  };
   const fingerprint = addressFingerprint(contact);
   const prisma = getPrismaClient();
   const cached = await prisma.shipbubbleAddressCache.findUnique({
@@ -72,18 +66,44 @@ async function receiverAddressCode(
 
 export async function createShipbubbleRates(storeId: string, rawInput: unknown) {
   const input = validateOrThrow(shipbubbleRatesSchema, rawInput) as ShipbubbleRatesInput;
+  if (input.deliveryOptionId !== "shipbubble") {
+    throw new AppError(404, "DELIVERY_OPTION_NOT_FOUND", "Shipbubble is offered automatically; select its storefront option");
+  }
   const prisma = getPrismaClient();
-  const [config, option, store] = await Promise.all([
-    prisma.shipbubbleStoreConfig.findUnique({ where: { storeId } }),
-    prisma.deliveryOption.findFirst({
-      where: { id: input.deliveryOptionId, storeId, isActive: true, kind: "DELIVERY", provider: "SHIPBUBBLE" },
-      select: { id: true, name: true },
+  const [store, packageDefaults] = await Promise.all([
+    prisma.store.findUnique({
+      where: { id: storeId },
+      select: {
+        name: true,
+        location: true,
+        businessPhone: true,
+        defaultBranchId: true,
+        defaultBranch: { select: { name: true, address: true } },
+        owner: { select: { account: { select: { email: true, firstName: true, lastName: true } } } },
+      },
     }),
-    prisma.store.findUnique({ where: { id: storeId }, select: { defaultBranchId: true } }),
+    Promise.resolve(shipbubbleClient.quoteDefaults()),
   ]);
-  if (config === null) throw new AppError(409, "SHIPBUBBLE_NOT_CONFIGURED", "This store has not configured Shipbubble pickup and package details");
-  if (option === null) throw new AppError(404, "DELIVERY_OPTION_NOT_FOUND", "Shipbubble delivery option is unavailable");
-  if (store?.defaultBranchId === null || store === null) throw new AppError(409, "STORE_NOT_CONFIGURED", "This store has no default branch");
+  if (store === null || store.defaultBranchId === null || store.defaultBranch === null) {
+    throw new AppError(409, "STORE_NOT_CONFIGURED", "This store has no default branch");
+  }
+  if (store.defaultBranch.address === null || store.defaultBranch.address.trim().length === 0) {
+    throw new AppError(409, "STORE_SHIPPING_ADDRESS_REQUIRED", "Add the store's pickup address to its main branch to show live courier prices");
+  }
+  if (packageDefaults === null) throw new AppError(503, "SHIPBUBBLE_NOT_CONFIGURED", "Brikoh has not configured default Shipbubble package details");
+  const account = store.owner?.account;
+  const senderName = [account?.firstName, account?.lastName].filter(Boolean).join(" ") || store.name;
+  if (!account?.email) throw new AppError(409, "STORE_CONTACT_REQUIRED", "The store owner needs a verified email address for delivery bookings");
+  const branchAddress = store.defaultBranch.address.trim();
+  const locationSuffix = branchAddress.toLowerCase().includes(store.location.trim().toLowerCase())
+    ? ""
+    : `, ${store.location.trim()}`;
+  const senderCode = await validatedAddressCode(storeId, {
+    name: senderName,
+    email: account.email,
+    phone: store.businessPhone,
+    address: `${branchAddress}${locationSuffix}, Nigeria`,
+  });
 
   const quantities = aggregateCartItems(input.items);
   const context = await loadCartContext(storeId, store.defaultBranchId, quantities);
@@ -93,7 +113,12 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
     throw new AppError(409, "SHIPPING_WEIGHT_REQUIRED", "Add a shipping weight to every cart product before using Shipbubble");
   }
 
-  const receiverCode = await receiverAddressCode(storeId, input);
+  const receiverCode = await validatedAddressCode(storeId, {
+    name: input.customer.name,
+    email: input.customer.email,
+    phone: input.deliveryPhone,
+    address: `${input.deliveryAddress}, ${input.deliveryCity}, ${input.deliveryState}, Nigeria`,
+  });
   const packageItems = [...quantities.values()].map((line) => {
     const product = context.byId.get(line.productId)!;
     return {
@@ -107,15 +132,15 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   let rateData: Record<string, unknown>;
   try {
     rateData = await shipbubbleClient.fetchRates({
-      sender_address_code: config.senderAddressCode,
+      sender_address_code: senderCode,
       reciever_address_code: receiverCode,
       pickup_date: localPickupDate(),
-      category_id: config.categoryId,
+      category_id: packageDefaults.categoryId,
       package_items: packageItems,
       package_dimension: {
-        length: Number(config.packageLengthCm),
-        width: Number(config.packageWidthCm),
-        height: Number(config.packageHeightCm),
+        length: packageDefaults.length,
+        width: packageDefaults.width,
+        height: packageDefaults.height,
       },
       ...(input.deliveryInstructions ? { delivery_instructions: input.deliveryInstructions } : {}),
     });
@@ -156,7 +181,7 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   }
 
   const [cartHash, destinationHash] = [
-    cartFingerprint(quantities, context, config, (line, ctx) => effectiveUnitPrice(line, ctx).toFixed(2)),
+    cartFingerprint(quantities, context, packageDefaults, (line, ctx) => effectiveUnitPrice(line, ctx).toFixed(2)),
     destinationFingerprint({
       name: input.customer.name,
       email: input.customer.email,
@@ -170,7 +195,7 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   const quote = await prisma.shipbubbleRateQuote.create({
     data: {
       storeId,
-      deliveryOptionId: option.id,
+      deliveryOptionId: null,
       requestToken,
       cartFingerprint: cartHash,
       destinationFingerprint: destinationHash,
@@ -193,25 +218,19 @@ export interface SelectedShipbubbleRate {
   currency: string;
 }
 
-type ShipbubbleQuoteConfig = {
-  categoryId: number;
-  packageLengthCm: Prisma.Decimal;
-  packageWidthCm: Prisma.Decimal;
-  packageHeightCm: Prisma.Decimal;
-};
-
 export async function verifyShipbubbleCheckoutQuote(input: {
   storeId: string;
-  optionId: string;
+  optionId: string | null;
   quoteId: string;
   courierId: string;
   serviceCode: string;
   quantities: Map<string, CartEntry>;
   context: CartContext;
-  config: ShipbubbleQuoteConfig;
   destination: { name: string; email: string; phone: string; address: string; city: string; state: string; instructions?: string };
 }): Promise<SelectedShipbubbleRate> {
-  const { storeId, optionId, quoteId, courierId, serviceCode, quantities, context, config, destination } = input;
+  const { storeId, optionId, quoteId, courierId, serviceCode, quantities, context, destination } = input;
+  const config = shipbubbleClient.quoteDefaults();
+  if (config === null) throw new AppError(503, "SHIPBUBBLE_NOT_CONFIGURED", "Brikoh has not configured default Shipbubble package details");
   const quote = await getPrismaClient().shipbubbleRateQuote.findFirst({
     where: {
       id: quoteId,
