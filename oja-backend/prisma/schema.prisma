@@ -1224,6 +1224,7 @@ model Order {
   deliveryPhone        String?         @db.VarChar(30)
   deliveryInstructions String?         @db.VarChar(500)
   deliveryProvider     String?         @db.VarChar(40)
+  shipbubblePackageSize String?        @db.VarChar(10)
   shipbubbleCourierId  String?         @db.VarChar(100)
   shipbubbleServiceCode String?        @db.VarChar(100)
   shipbubbleRateQuoteId String?        @unique @db.Uuid
@@ -1300,6 +1301,7 @@ model ShipbubbleRateQuote {
   storeId                String   @db.Uuid
   store                  Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
   requestToken           String   @db.VarChar(200)
+  packageSize            String   @default("MEDIUM") @db.VarChar(10)
   deliveryOptionId       String?  @db.Uuid
   deliveryOption         DeliveryOption? @relation(fields: [deliveryOptionId], references: [id], onDelete: Cascade)
   cartFingerprint        String   @db.VarChar(64)

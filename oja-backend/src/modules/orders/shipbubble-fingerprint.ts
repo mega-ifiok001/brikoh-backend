@@ -10,6 +10,7 @@ export function cartFingerprint(
   context: CartContext,
   configuration: {
     categoryId: number;
+    packageSize: "SMALL" | "MEDIUM" | "LARGE";
     length: number;
     width: number;
     height: number;
@@ -31,6 +32,7 @@ export function cartFingerprint(
   return hash({
     lines,
     categoryId: configuration.categoryId,
+    packageSize: configuration.packageSize,
     packageLengthCm: configuration.length.toFixed(2),
     packageWidthCm: configuration.width.toFixed(2),
     packageHeightCm: configuration.height.toFixed(2),

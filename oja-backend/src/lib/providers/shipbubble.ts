@@ -2,6 +2,7 @@ import { AppError } from "../AppError.js";
 import { env } from "../../config/env.js";
 
 const API_BASE = "https://api.shipbubble.com/v1";
+export type ShipbubblePackageSize = "SMALL" | "MEDIUM" | "LARGE";
 
 export class ShipbubbleApiError extends Error {
   constructor(
@@ -41,28 +42,22 @@ export class ShipbubbleClient {
     }
   }
 
-  /** Platform configuration needed for quotes; never merchant-controlled. */
-  quoteDefaults(): { categoryId: number; length: number; width: number; height: number } | null {
-    const { SHIPBUBBLE_DEFAULT_CATEGORY_ID, SHIPBUBBLE_DEFAULT_PACKAGE_LENGTH_CM,
-      SHIPBUBBLE_DEFAULT_PACKAGE_WIDTH_CM, SHIPBUBBLE_DEFAULT_PACKAGE_HEIGHT_CM } = env;
-    if (
-      SHIPBUBBLE_DEFAULT_CATEGORY_ID === undefined ||
-      SHIPBUBBLE_DEFAULT_PACKAGE_LENGTH_CM === undefined ||
-      SHIPBUBBLE_DEFAULT_PACKAGE_WIDTH_CM === undefined ||
-      SHIPBUBBLE_DEFAULT_PACKAGE_HEIGHT_CM === undefined
-    ) return null;
-    return {
-      categoryId: SHIPBUBBLE_DEFAULT_CATEGORY_ID,
-      length: SHIPBUBBLE_DEFAULT_PACKAGE_LENGTH_CM,
-      width: SHIPBUBBLE_DEFAULT_PACKAGE_WIDTH_CM,
-      height: SHIPBUBBLE_DEFAULT_PACKAGE_HEIGHT_CM,
-    };
+  /** Platform-owned parcel presets; no per-product dimensions are needed. */
+  quoteDefaults(size: ShipbubblePackageSize): { categoryId: number; length: number; width: number; height: number } | null {
+    const dimensions = {
+      SMALL: [env.SHIPBUBBLE_SMALL_LENGTH_CM, env.SHIPBUBBLE_SMALL_WIDTH_CM, env.SHIPBUBBLE_SMALL_HEIGHT_CM],
+      MEDIUM: [env.SHIPBUBBLE_MEDIUM_LENGTH_CM, env.SHIPBUBBLE_MEDIUM_WIDTH_CM, env.SHIPBUBBLE_MEDIUM_HEIGHT_CM],
+      LARGE: [env.SHIPBUBBLE_LARGE_LENGTH_CM, env.SHIPBUBBLE_LARGE_WIDTH_CM, env.SHIPBUBBLE_LARGE_HEIGHT_CM],
+    }[size];
+    const [length, width, height] = dimensions;
+    if (env.SHIPBUBBLE_DEFAULT_CATEGORY_ID === undefined || length === undefined || width === undefined || height === undefined) return null;
+    return { categoryId: env.SHIPBUBBLE_DEFAULT_CATEGORY_ID, length, width, height };
   }
 
   canQuote(): boolean {
     try {
       this.assertConfigured();
-      return this.quoteDefaults() !== null;
+      return (["SMALL", "MEDIUM", "LARGE"] as const).every((size) => this.quoteDefaults(size) !== null);
     } catch {
       return false;
     }

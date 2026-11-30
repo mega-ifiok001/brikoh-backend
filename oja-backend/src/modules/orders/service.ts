@@ -542,6 +542,7 @@ export async function initiateCheckout(
       deliveryPhone: phone,
       deliveryInstructions: instructions,
       deliveryProvider: option.provider === "SHIPBUBBLE" ? "shipbubble" : "manual",
+      ...(selectedShipbubbleRate === null ? {} : { shipbubblePackageSize: selectedShipbubbleRate.packageSize }),
       ...(selectedShipbubbleRate === null ? {} : { courierName: selectedShipbubbleRate.courierName }),
       ...(selectedShipbubbleRate === null
         ? {}
