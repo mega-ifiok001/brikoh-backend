@@ -5,6 +5,7 @@ import { startAlertScheduler } from "./src/modules/notifications/service.js";
 import { startExpirySweep } from "./src/modules/orders/service.js";
 import { startSubscriptionSweeper } from "./src/modules/subscriptions/sweep.js";
 import { startAuthOtpCleanup } from "./src/modules/auth/service.js";
+import { startFlutterwaveSettlementSweep } from "./src/modules/payments/reconciliation.service.js";
 
 const app = createApp();
 
@@ -20,6 +21,10 @@ startExpirySweep();
 // Subscription sweep: deferred downgrades, grace expiry, swap retries.
 // Same NODE_ENV=test no-op convention.
 startSubscriptionSweeper();
+
+// Reconcile successful marketplace charges against direct-to-bank merchant
+// settlements. The status stays pending until Flutterwave confirms a batch.
+startFlutterwaveSettlementSweep();
 
 // Retain consumed/invalidated OTP rows for 90 days, then clean them up.
 startAuthOtpCleanup();

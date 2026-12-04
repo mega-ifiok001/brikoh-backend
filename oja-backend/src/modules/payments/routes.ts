@@ -1,14 +1,19 @@
 import { Router } from "express";
+import { rateLimit } from "../../middleware/rateLimit.js";
 import {
-  getPaymentProviderSettingsHandler,
+  getMerchantPaymentAccountHandler,
   getSettlementStatusesHandler,
-  setPaymentProviderSettingsHandler,
+  configureMerchantPaymentAccountHandler,
 } from "./controller.js";
 
 const paymentsRouter: Router = Router();
 
-paymentsRouter.get("/provider", getPaymentProviderSettingsHandler);
-paymentsRouter.put("/provider", setPaymentProviderSettingsHandler);
 paymentsRouter.get("/settlements", getSettlementStatusesHandler);
+paymentsRouter.get("/merchant-account", getMerchantPaymentAccountHandler);
+paymentsRouter.put(
+  "/merchant-account",
+  rateLimit({ windowMs: 60_000, max: 5 }),
+  configureMerchantPaymentAccountHandler,
+);
 
 export { paymentsRouter };

@@ -1,16 +1,21 @@
+import { createHash } from "node:crypto";
 import type { $Enums } from "../../../generated/prisma/client.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { AppError } from "../../lib/AppError.js";
 import type {
   CheckoutInitiationInput,
-  PaymentProvider,
   ProviderFactory,
 } from "../../lib/paymentProvider.js";
-import { PaymentProviderError } from "../../lib/paymentProvider.js";
 import { createPaystackProvider } from "../../lib/providers/paystack.js";
 import { getPrismaClient } from "../../lib/prisma.js";
-import { decryptSecret } from "../../lib/secrets.js";
 import { env } from "../../config/env.js";
+import {
+  assertMarketplaceCheckoutEnabled,
+  createMarketplacePaymentAttempt,
+  getMarketplacePaymentForReplay,
+  initiateMarketplacePayment,
+  requireActiveMerchantSubaccount,
+} from "../payments/marketplace.service.js";
 import { ensureDefaultGroup } from "../customer-groups/service.js";
 import { computeDiscountAmount, resolveExplicitDiscount } from "../discounts/apply.js";
 import { nextOrderNumber } from "./numbering.js";
@@ -95,6 +100,40 @@ export interface CheckoutResult {
       reference: string;
     };
   };
+}
+
+function checkoutReplayResult(attempt: NonNullable<Awaited<ReturnType<typeof getMarketplacePaymentForReplay>>>): CheckoutResult {
+  const order = attempt.order;
+  return {
+    order: {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      total: order.total.toString(),
+      discountAmount: order.discountAmount.toString(),
+      discountId: order.discountId,
+      status: order.status,
+      delivery:
+        order.deliveryKind !== null && order.deliveryOptionName !== null
+          ? {
+              kind: order.deliveryKind,
+              optionName: order.deliveryOptionName,
+              fee: order.deliveryFee.toString(),
+              provider: order.deliveryProvider === "shipbubble" ? "shipbubble" : "manual",
+              courierName: order.courierName,
+            }
+          : null,
+    },
+    payment: {
+      provider: "flutterwave",
+      reference: attempt.txReference,
+      redirectUrl: attempt.checkoutUrl ?? "",
+    },
+  };
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error
+    && (error as { code?: unknown }).code === "P2002";
 }
 
 /** Builds a provider from stored (decrypted) credentials. (Shared contract in lib/paymentProvider.ts.) */
@@ -300,8 +339,36 @@ export async function initiateCheckout(
   input: unknown,
   providerFactory: ProviderFactory = defaultProviderFactory,
   currency: CheckoutInitiationInput["currency"] = "NGN",
+  idempotencyKey?: string,
 ): Promise<CheckoutResult> {
   const data: CheckoutInput = validateOrThrow(checkoutSchema, input);
+  const paymentMethod: "flutterwave" | "bank_transfer" = data.paymentMethod;
+  let requestHash: string | null = null;
+  let subaccountId: string | null = null;
+  if (paymentMethod === "flutterwave") {
+    if (idempotencyKey === undefined || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+      throw new AppError(400, "IDEMPOTENCY_KEY_REQUIRED", "Send a UUID in the Idempotency-Key header");
+    }
+    assertMarketplaceCheckoutEnabled();
+    if (currency !== "NGN") {
+      throw new AppError(409, "CURRENCY_NOT_SUPPORTED", "Flutterwave marketplace checkout currently supports NGN only");
+    }
+    requestHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+    const existingAttempt = await getMarketplacePaymentForReplay(storeId, idempotencyKey);
+    if (existingAttempt !== null) {
+      if (existingAttempt.requestHash !== requestHash) {
+        throw new AppError(409, "IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was already used with a different checkout request");
+      }
+      if (existingAttempt.status === "FAILED") {
+        throw new AppError(409, "PAYMENT_ATTEMPT_FAILED", "This payment attempt failed; use a new Idempotency-Key to try again");
+      }
+      if (existingAttempt.checkoutUrl === null) {
+        throw new AppError(409, "PAYMENT_INITIATION_UNKNOWN", "This checkout is still being processed; do not start another payment attempt");
+      }
+      return checkoutReplayResult(existingAttempt);
+    }
+    subaccountId = await requireActiveMerchantSubaccount(storeId);
+  }
   // Plan gate: a store with a subscription at/over its billing-period orderCap
   // cannot initiate more orders (409 ORDER_LIMIT_REACHED). No subscription or
   // a null orderCap means unlimited — the store is unaffected.
@@ -340,10 +407,9 @@ export async function initiateCheckout(
   const ctx = await loadCartContext(storeId, branchId, quantities);
   assertCartAvailable(quantities, ctx);
 
-  const paymentMethod: "paystack" | "bank_transfer" = data.paymentMethod ?? "paystack";
-
-  // Bank-transfer checkouts need a merchant bank account but NO payment
-  // provider. Paystack checkouts need a configured provider credential.
+  // Bank-transfer checkouts need a merchant bank account but no provider.
+  // Flutterwave checkout uses Brikoh's platform credentials and requires
+  // the merchant's verified/active settlement subaccount.
   let paymentProvider: string;
   let bankSnapshot: {
     bankAccountId: string;
@@ -371,17 +437,7 @@ export async function initiateCheckout(
       accountNumber: bank.accountNumber,
     };
   } else {
-    const credential = await prisma.paymentCredential.findUnique({
-      where: { storeId_provider: { storeId, provider: "paystack" } },
-    });
-    if (credential === null) {
-      throw new AppError(
-        409,
-        "PAYMENT_NOT_CONFIGURED",
-        "This store has not configured a payment provider yet",
-      );
-    }
-    paymentProvider = credential.provider;
+    paymentProvider = "flutterwave";
   }
 
   const customerEmail = data.customer.email.toLowerCase();
@@ -560,7 +616,9 @@ export async function initiateCheckout(
 
   const paymentReference = generatePaymentReference();
 
-  const order = await prisma.$transaction(async (tx) => {
+  let order: Awaited<ReturnType<typeof prisma.order.create>>;
+  try {
+  order = await prisma.$transaction(async (tx) => {
     if (selectedShipbubbleRate !== null) {
       const consumed = await tx.shipbubbleRateQuote.updateMany({
         where: {
@@ -606,6 +664,16 @@ export async function initiateCheckout(
         accountNumber: bankSnapshot?.accountNumber ?? null,
       },
     });
+    if (paymentMethod === "flutterwave") {
+      await createMarketplacePaymentAttempt(tx, {
+        storeId,
+        orderId: created.id,
+        idempotencyKey: idempotencyKey!,
+        requestHash: requestHash!,
+        txReference: paymentReference,
+        amount: total.toFixed(2),
+      });
+    }
     if (isCoupon) {
       await createCouponRedemption(tx, {
         storeId,
@@ -626,6 +694,22 @@ export async function initiateCheckout(
     });
     return created;
   });
+  } catch (error) {
+    if (paymentMethod === "flutterwave" && isUniqueConstraintError(error)) {
+      const prior = await getMarketplacePaymentForReplay(storeId, idempotencyKey!);
+      if (prior !== null) {
+        if (prior.requestHash !== requestHash) {
+          throw new AppError(409, "IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was already used with a different checkout request");
+        }
+        if (prior.status === "FAILED") {
+          throw new AppError(409, "PAYMENT_ATTEMPT_FAILED", "This payment attempt failed; use a new Idempotency-Key to try again");
+        }
+        if (prior.checkoutUrl !== null) return checkoutReplayResult(prior);
+        throw new AppError(409, "PAYMENT_INITIATION_UNKNOWN", "This checkout is still being processed; do not start another payment attempt");
+      }
+    }
+    throw error;
+  }
 
   // Bank transfer: no provider call. Return the frozen bank details and the
   // reference immediately — the customer pays manually, then the merchant
@@ -655,47 +739,16 @@ export async function initiateCheckout(
     };
   }
 
-  // Paystack path: the provider call is the contract of success.
-  const credential = await prisma.paymentCredential.findUnique({
-    where: { storeId_provider: { storeId, provider: "paystack" } },
-  });
-  if (credential === null) {
-    throw new AppError(409, "PAYMENT_NOT_CONFIGURED", "Payment provider is not configured");
+  const attempt = await prisma.marketplacePayment.findFirst({ where: { orderId: order.id } });
+  if (attempt === null || subaccountId === null) {
+    throw new AppError(500, "PAYMENT_ATTEMPT_MISSING", "The marketplace payment attempt was not recorded");
   }
-
-  const provider = providerFactory({
-    publicKey: credential.publicKey,
-    secretKey: decryptSecret(credential.secretKeyEncrypted),
-  });
-
-  let initiation: Awaited<ReturnType<PaymentProvider["initiateCheckout"]>>;
-  try {
-    initiation = await provider.initiateCheckout({
-      amount: order.total.toString(),
-      currency,
-      email: customerEmail,
-      reference: paymentReference,
-      metadata: { orderId: order.id },
-    });
-  } catch (err) {
-    // Any initiation-phase failure leaves a CANCELLED order — never a
-    // PENDING row that looks payable without a live checkout session.
-    await prisma.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
-    if (err instanceof PaymentProviderError) {
-      throw new AppError(
-        502,
-        "PAYMENT_PROVIDER_ERROR",
-        "The payment provider could not complete the checkout — try again shortly",
-        err.message,
-      );
-    }
-    throw err;
-  }
-
-  await prisma.order.update({
-    where: { id: order.id },
-    data: { authorizationUrl: initiation.authorizationUrl },
-  });
+  const checkoutUrl = await initiateMarketplacePayment(
+    attempt.id,
+    subaccountId,
+    customerEmail,
+    env.FRONTEND_URL,
+  );
 
   return {
     order: {
@@ -708,9 +761,9 @@ export async function initiateCheckout(
       delivery: checkoutDelivery,
     },
     payment: {
-      provider: credential.provider,
+      provider: "flutterwave",
       reference: paymentReference,
-      redirectUrl: initiation.authorizationUrl,
+      redirectUrl: checkoutUrl,
     },
   };
 }

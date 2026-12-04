@@ -48,11 +48,9 @@ export const checkoutSchema = z
       .max(40, "discountCode must be at most 40 characters")
       .regex(/^[A-Za-z0-9-]+$/, "discountCode may only contain letters, digits, and dashes")
       .optional(),
-    // How the storefront buyer wants to pay. "bank_transfer" skips the
-    // payment provider entirely and returns the merchant's bank details +
-    // a reference at checkout; the customer pays manually and the merchant
-    // confirms. "paystack" is the default and routes through the provider.
-    paymentMethod: z.enum(["paystack", "bank_transfer"]).optional().default("paystack"),
+    // Bank transfer is merchant-confirmed. Card checkout uses Brikoh's
+    // platform-managed Flutterwave account and merchant subaccount.
+    paymentMethod: z.enum(["flutterwave", "bank_transfer"]).optional().default("flutterwave"),
     // How the buyer reached the storefront: maps 1:1 onto OrderSource
     // (analytics revenue-by-channel attribution). Omitted defaults to
     // STOREFRONT.

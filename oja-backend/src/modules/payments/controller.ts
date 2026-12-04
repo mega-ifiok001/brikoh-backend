@@ -1,10 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../../lib/AppError.js";
-import {
-  getPaymentProviderSettings,
-  getSettlementStatuses,
-  setPaymentProviderSettings,
-} from "./service.js";
+import { configureMerchantPaymentAccount, getMerchantPaymentAccount } from "./merchantAccount.service.js";
+import { getMerchantSettlementViews } from "./marketplace.service.js";
 
 function requireTenant(req: Request): { storeId: string } {
   const tenant = req.tenant;
@@ -12,34 +9,6 @@ function requireTenant(req: Request): { storeId: string } {
     throw new AppError(401, "UNAUTHORIZED", "Authentication required");
   }
   return { storeId: tenant.storeId };
-}
-
-/** GET /api/dashboard/payments/provider */
-export async function getPaymentProviderSettingsHandler(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const { storeId } = requireTenant(req);
-    res.status(200).json(await getPaymentProviderSettings(storeId));
-  } catch (err) {
-    next(err);
-  }
-}
-
-/** PUT /api/dashboard/payments/provider */
-export async function setPaymentProviderSettingsHandler(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const { storeId } = requireTenant(req);
-    res.status(200).json(await setPaymentProviderSettings(storeId, req.body));
-  } catch (err) {
-    next(err);
-  }
 }
 
 /** GET /api/dashboard/payments/settlements */
@@ -50,7 +19,35 @@ export async function getSettlementStatusesHandler(
 ): Promise<void> {
   try {
     const { storeId } = requireTenant(req);
-    res.status(200).json({ settlements: await getSettlementStatuses(storeId) });
+    res.status(200).json({ settlements: await getMerchantSettlementViews(storeId) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /api/dashboard/payments/merchant-account */
+export async function getMerchantPaymentAccountHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { storeId } = requireTenant(req);
+    res.status(200).json(await getMerchantPaymentAccount(storeId));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** PUT /api/dashboard/payments/merchant-account */
+export async function configureMerchantPaymentAccountHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { storeId } = requireTenant(req);
+    res.status(200).json(await configureMerchantPaymentAccount(storeId, req.body));
   } catch (err) {
     next(err);
   }

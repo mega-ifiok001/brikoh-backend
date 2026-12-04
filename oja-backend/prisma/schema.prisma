@@ -175,6 +175,42 @@ enum WebhookStatus {
   FAILED
 }
 
+// Marketplace card payments have their own lifecycle: a successful charge
+// is not proof that the merchant's bank settlement has completed.
+enum MarketplacePaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+  REFUND_PENDING
+  PARTIALLY_REFUNDED
+  REFUNDED
+  DISPUTED
+  REVERSED
+}
+
+enum MerchantSettlementStatus {
+  NOT_STARTED
+  PENDING
+  PARTIALLY_SETTLED
+  SETTLED
+  FAILED
+  UNKNOWN
+}
+
+enum LedgerDirection {
+  DEBIT
+  CREDIT
+}
+
+enum MerchantPaymentAccountStatus {
+  CREATING
+  ACTIVE
+  FAILED
+  UNKNOWN
+  SUSPENDED
+}
+
 // How a managed discount reduces a cart: a percentage of the pre-discount
 // line total, or a flat amount off the cart. Cart-wide only (no
 // per-product scope in this phase).
@@ -487,6 +523,9 @@ model Store {
   storeActivityLogs         StoreActivityLog[]
   invoicePayments           InvoicePayment[]
   subscriptionPayments      SubscriptionPayment[]
+  marketplacePayments       MarketplacePayment[]
+  paymentJournals           PaymentJournal[]
+  merchantPaymentAccount   MerchantPaymentAccount?
   notificationDispatches    NotificationDispatch[]
   suppliers                 Supplier[]
   purchaseOrders            PurchaseOrder[]
@@ -1185,6 +1224,7 @@ model Order {
   // echoed by the provider.
   paymentProvider      String?
   paymentReference     String?
+  marketplacePayments MarketplacePayment[]
   // Paystack transaction fee in NGN. Null for legacy rows or providers
   // that do not include a fee in the signed charge.success event.
   paymentFee           Decimal?        @db.Decimal(10, 2)
@@ -1267,6 +1307,94 @@ model Order {
   @@index([storeId, createdAt, status])
   @@index([storeId, paidAt])
   @@index([bankAccountId])
+}
+
+// New provider-backed marketplace checkout records. These are additive to
+// the legacy Order payment fields so existing Paystack transactions remain
+// readable during a staged migration. Amounts are stored in minor units.
+model MarketplacePayment {
+  id                    String                   @id @default(uuid(7)) @db.Uuid
+  storeId               String                   @db.Uuid
+  store                 Store                    @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  orderId               String                   @db.Uuid
+  order                 Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  provider              String
+  idempotencyKey        String                   @db.VarChar(128)
+  requestHash           String                   @db.Char(64)
+  txReference           String                   @unique @db.VarChar(128)
+  providerTransactionId String?                  @unique @db.VarChar(128)
+  amountMinor           BigInt
+  commissionBasisPoints Int
+  commissionMinor       BigInt
+  providerFeeMinor      BigInt?
+  currency              String                   @default("NGN") @db.Char(3)
+  status                MarketplacePaymentStatus @default(PENDING)
+  settlementStatus      MerchantSettlementStatus @default(NOT_STARTED)
+  checkoutUrl           String?                  @db.VarChar(2048)
+  flutterwaveSettlementId String?                @db.VarChar(128)
+  verifiedAt            DateTime?                @db.Timestamptz(3)
+  settledAt             DateTime?                @db.Timestamptz(3)
+  createdAt             DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                 @updatedAt @db.Timestamptz(3)
+
+  @@unique([storeId, idempotencyKey])
+  @@index([storeId, status, createdAt])
+  @@index([orderId, createdAt])
+}
+
+// Platform-managed merchant destination for Flutterwave split settlements.
+// The account number is encrypted with PAYMENT_ENCRYPTION_KEY; APIs expose
+// only the last four digits. One active provider destination is allowed per
+// store in this rollout.
+model MerchantPaymentAccount {
+  id                       String                         @id @default(uuid(7)) @db.Uuid
+  storeId                  String                         @unique @db.Uuid
+  store                    Store                          @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  status                   MerchantPaymentAccountStatus   @default(CREATING)
+  bankCode                 String                         @db.VarChar(32)
+  bankName                 String                         @db.VarChar(120)
+  accountName              String                         @db.VarChar(160)
+  accountNumberEncrypted   String
+  accountNumberLast4       String                         @db.Char(4)
+  flutterwaveSubaccountId  String?                        @unique @db.VarChar(128)
+  verifiedAt               DateTime?                      @db.Timestamptz(3)
+  activatedAt              DateTime?                      @db.Timestamptz(3)
+  lastErrorCode            String?                        @db.VarChar(64)
+  createdAt                DateTime                       @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime                       @updatedAt @db.Timestamptz(3)
+
+  @@index([status, updatedAt])
+}
+
+// Financial journals and postings are append-only. The database migration
+// enforces positive posting amounts and balanced debit/credit totals at
+// commit, so a partial journal can never become visible.
+model PaymentJournal {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  storeId    String           @db.Uuid
+  store      Store            @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  sourceType String           @db.VarChar(40)
+  sourceId   String           @db.VarChar(128)
+  currency   String           @default("NGN") @db.Char(3)
+  postedAt   DateTime         @default(now()) @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  postings   PaymentPosting[]
+
+  @@unique([sourceType, sourceId])
+  @@index([storeId, postedAt])
+}
+
+model PaymentPosting {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  journalId   String          @db.Uuid
+  journal     PaymentJournal  @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  accountCode String          @db.VarChar(64)
+  direction   LedgerDirection
+  amountMinor BigInt
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@index([journalId])
+  @@index([accountCode, createdAt])
 }
 
 model OrderFulfillmentEvent {

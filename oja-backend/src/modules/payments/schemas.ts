@@ -27,6 +27,11 @@ export const setPaymentProviderSchema = z.object({
   secretKey: paystackSecretKeySchema,
 });
 
+export const setMerchantPaymentAccountSchema = z.object({
+  bankCode: z.string().trim().min(2).max(32),
+  accountNumber: z.string().trim().regex(/^\d{10}$/, "A Nigerian bank account number must contain 10 digits"),
+});
+
 /** The only view of payment credentials ever sent to clients. */
 export interface PaymentProviderSettingsView {
   configured: boolean;

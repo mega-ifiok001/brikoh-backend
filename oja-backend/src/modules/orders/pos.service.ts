@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { $Enums } from "../../../generated/prisma/client.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { logStoreActivity } from "../activity/service.js";
@@ -15,10 +16,17 @@ import { enforceOrderCap } from "../subscriptions/service.js";
 import { sendCustomerReceiptWithDefault } from "../receipts/service.js";
 import { NOTIFICATION_REF_TYPES } from "../notifications/service.js";
 import { AppError } from "../../lib/AppError.js";
+import { env } from "../../config/env.js";
 import type { PaymentProvider, ProviderFactory } from "../../lib/paymentProvider.js";
 import { PaymentProviderError } from "../../lib/paymentProvider.js";
 import { getPrismaClient } from "../../lib/prisma.js";
-import { decryptSecret } from "../../lib/secrets.js";
+import {
+  assertMarketplaceCheckoutEnabled,
+  createMarketplacePaymentAttempt,
+  getMarketplacePaymentForReplay,
+  initiateMarketplacePayment,
+  requireActiveMerchantSubaccount,
+} from "../payments/marketplace.service.js";
 import {
   aggregateCartItems,
   assertCartAvailable,
@@ -83,14 +91,63 @@ export interface PosSaleResult {
   payment: { provider: string; reference: string; redirectUrl: string } | null;
 }
 
+function cardSaleReplayResult(
+  attempt: NonNullable<Awaited<ReturnType<typeof getMarketplacePaymentForReplay>>>,
+): PosSaleResult {
+  return {
+    order: {
+      id: attempt.order.id,
+      orderNumber: attempt.order.orderNumber,
+      status: attempt.order.status,
+      total: attempt.order.total.toString(),
+      discountAmount: attempt.order.discountAmount.toString(),
+      discountId: attempt.order.discountId,
+      amountPaid: null,
+      balanceDue: "0.00",
+      paymentMethod: "CARD",
+      source: "POS",
+      createdAt: attempt.order.createdAt,
+    },
+    payment: {
+      provider: "flutterwave",
+      reference: attempt.txReference,
+      redirectUrl: attempt.checkoutUrl ?? "",
+    },
+  };
+}
+
 export async function recordPosSale(
   storeId: string,
   staffMemberId: string | undefined,
   input: unknown,
   providerFactory: ProviderFactory = defaultProviderFactory,
+  idempotencyKey?: string,
 ): Promise<PosSaleResult> {
   const data: PosSaleInput = validateOrThrow(posSaleSchema, input);
   const prisma = getPrismaClient();
+  let requestHash: string | null = null;
+  let subaccountId: string | null = null;
+  if (data.paymentMethod === "CARD") {
+    if (idempotencyKey === undefined || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+      throw new AppError(400, "IDEMPOTENCY_KEY_REQUIRED", "Send a UUID in the Idempotency-Key header");
+    }
+    assertMarketplaceCheckoutEnabled();
+    requestHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+    const existing = await getMarketplacePaymentForReplay(storeId, idempotencyKey);
+    if (existing !== null) {
+      if (existing.requestHash !== requestHash) {
+        throw new AppError(409, "IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was already used with a different sale");
+      }
+      if (existing.status === "FAILED") {
+        throw new AppError(409, "PAYMENT_ATTEMPT_FAILED", "This card sale failed; use a new Idempotency-Key to try again");
+      }
+      if (existing.checkoutUrl === null) {
+        throw new AppError(409, "PAYMENT_INITIATION_UNKNOWN", "This card sale is still being processed; do not start another attempt");
+      }
+      return cardSaleReplayResult(existing);
+    }
+    subaccountId = await requireActiveMerchantSubaccount(storeId);
+  }
 
   await enforceOrderCap(storeId);
 
@@ -154,6 +211,9 @@ export async function recordPosSale(
       quantities,
       ctx,
       providerFactory,
+      idempotencyKey: idempotencyKey!,
+      requestHash: requestHash!,
+      subaccountId: subaccountId!,
     });
   }
 
@@ -341,6 +401,9 @@ interface CardSaleContext {
   quantities: ReturnType<typeof aggregateCartItems>;
   ctx: Awaited<ReturnType<typeof loadCartContext>>;
   providerFactory: ProviderFactory;
+  idempotencyKey: string;
+  requestHash: string;
+  subaccountId: string;
 }
 
 /**
@@ -355,17 +418,6 @@ async function recordCardSale(
   prisma: ReturnType<typeof getPrismaClient>,
   ctx: CardSaleContext,
 ): Promise<PosSaleResult> {
-  const credential = await prisma.paymentCredential.findUnique({
-    where: { storeId_provider: { storeId: ctx.storeId, provider: "paystack" } },
-  });
-  if (credential === null) {
-    throw new AppError(
-      409,
-      "PAYMENT_NOT_CONFIGURED",
-      "This store has not configured a payment provider yet",
-    );
-  }
-
   const receiptEmail = (ctx.customerEmail ?? ctx.data.email)?.toLowerCase();
   if (receiptEmail === undefined) {
     throw new AppError(
@@ -377,7 +429,9 @@ async function recordCardSale(
 
   const paymentReference = generatePaymentReference();
 
-  const order = await prisma.$transaction(async (tx) => {
+  let order: Awaited<ReturnType<typeof prisma.order.create>>;
+  try {
+  order = await prisma.$transaction(async (tx) => {
     // Coupon rules are enforced before the order write; the redemption
     // row lands in the same transaction (no orphans). A PENDING card
     // order counts as a use at initiation — the buyer committed to the
@@ -402,10 +456,18 @@ async function recordCardSale(
         amountPaid: null,
         source: "POS",
         soldByStaffId: ctx.staffMemberId ?? null,
-        paymentProvider: credential.provider,
+        paymentProvider: "flutterwave",
         paymentReference,
         receiptEmail: receiptEmail,
       },
+    });
+    await createMarketplacePaymentAttempt(tx, {
+      storeId: ctx.storeId,
+      orderId: created.id,
+      idempotencyKey: ctx.idempotencyKey,
+      requestHash: ctx.requestHash,
+      txReference: paymentReference,
+      amount: ctx.total.toFixed(2),
     });
     if (isCoupon && ctx.discountId !== null) {
       await createCouponRedemption(tx, {
@@ -427,40 +489,36 @@ async function recordCardSale(
     });
     return created;
   });
-
-  const provider = ctx.providerFactory({
-    publicKey: credential.publicKey,
-    secretKey: decryptSecret(credential.secretKeyEncrypted),
-  });
-
-  let initiation: Awaited<ReturnType<PaymentProvider["initiateCheckout"]>>;
-  try {
-    initiation = await provider.initiateCheckout({
-      amount: ctx.total.toString(),
-      currency: "NGN",
-      email: receiptEmail,
-      reference: paymentReference,
-      metadata: { orderId: order.id },
-    });
-  } catch (err) {
-    // A failed initiation leaves a CANCELLED order — never a PENDING row
-    // that looks payable without a live checkout session.
-    await prisma.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
-    if (err instanceof PaymentProviderError) {
-      throw new AppError(
-        502,
-        "PAYMENT_PROVIDER_ERROR",
-        "The payment provider could not complete the sale — try again shortly",
-        err.message,
-      );
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error
+      ? (error as { code?: unknown }).code
+      : null;
+    if (code === "P2002") {
+      const prior = await getMarketplacePaymentForReplay(ctx.storeId, ctx.idempotencyKey);
+      if (prior !== null && prior.requestHash === ctx.requestHash && prior.checkoutUrl !== null) {
+        return cardSaleReplayResult(prior);
+      }
+      if (prior !== null && prior.requestHash !== ctx.requestHash) {
+        throw new AppError(409, "IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was already used with a different sale");
+      }
+      if (prior !== null) {
+        if (prior.status === "FAILED") {
+          throw new AppError(409, "PAYMENT_ATTEMPT_FAILED", "This card sale failed; use a new Idempotency-Key to try again");
+        }
+        throw new AppError(409, "PAYMENT_INITIATION_UNKNOWN", "This card sale is still being processed; do not start another attempt");
+      }
     }
-    throw err;
+    throw error;
   }
 
-  await prisma.order.update({
-    where: { id: order.id },
-    data: { authorizationUrl: initiation.authorizationUrl },
-  });
+  const attempt = await prisma.marketplacePayment.findFirst({ where: { orderId: order.id } });
+  if (attempt === null) throw new AppError(500, "PAYMENT_ATTEMPT_MISSING", "The card payment attempt was not recorded");
+  const checkoutUrl = await initiateMarketplacePayment(
+    attempt.id,
+    ctx.subaccountId,
+    receiptEmail,
+    env.FRONTEND_URL,
+  );
 
   return {
     order: {
@@ -477,9 +535,9 @@ async function recordCardSale(
       createdAt: order.createdAt,
     },
     payment: {
-      provider: credential.provider,
+      provider: "flutterwave",
       reference: paymentReference,
-      redirectUrl: initiation.authorizationUrl,
+      redirectUrl: checkoutUrl,
     },
   };
 }

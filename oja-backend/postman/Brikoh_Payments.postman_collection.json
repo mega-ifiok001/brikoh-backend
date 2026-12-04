@@ -1,0 +1,179 @@
+{
+  "info": {
+    "name": "Brikoh Payments API",
+    "description": "Payment and merchant bank-account setup requests for the Brikoh API, plus direct Flutterwave v3 diagnostics. Use Flutterwave test credentials and sandbox account data. Never save live credentials or real customer bank details in this collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string" },
+    { "key": "merchantEmail", "value": "", "type": "string" },
+    { "key": "merchantPassword", "value": "", "type": "string" },
+    { "key": "storeSubdomain", "value": "", "type": "string" },
+    { "key": "productId", "value": "", "type": "string" },
+    { "key": "customerEmail", "value": "buyer@example.com", "type": "string" },
+    { "key": "bankCode", "value": "044", "type": "string" },
+    { "key": "testAccountNumber", "value": "0690000031", "type": "string" },
+    { "key": "flutterwaveTestSecretKey", "value": "", "type": "string" },
+    { "key": "storefrontIdempotencyKey", "value": "2d85b7d8-9f8f-4b9e-a9e0-2e8bc4fbe701", "type": "string" },
+    { "key": "posIdempotencyKey", "value": "99c01366-8251-4c9c-93ee-721f5bafbd93", "type": "string" },
+    { "key": "orderId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Merchant authentication",
+      "item": [
+        {
+          "name": "Login merchant",
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "if (pm.response.code === 200) {",
+                "  const body = pm.response.json();",
+                "  if (body.accessToken) pm.collectionVariables.set('accessToken', body.accessToken);",
+                "  if (body.user?.subdomain) pm.collectionVariables.set('storeSubdomain', body.user.subdomain);",
+                "  pm.test('Access token saved to collection', () => pm.expect(body.accessToken).to.be.a('string'));",
+                "}"
+              ]
+            }
+          }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{merchantEmail}}\",\n  \"password\": \"{{merchantPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{baseUrl}}/api/public/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "public", "auth", "login"] },
+            "description": "Logs in and saves the returned accessToken for the owner-only payment requests."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Merchant settlement account",
+      "item": [
+        {
+          "name": "Get settlement account status",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/dashboard/payments/merchant-account", "host": ["{{baseUrl}}"], "path": ["api", "dashboard", "payments", "merchant-account"] }
+          }
+        },
+        {
+          "name": "Resolve test bank account and configure merchant subaccount",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"bankCode\": \"{{bankCode}}\",\n  \"accountNumber\": \"{{testAccountNumber}}\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{baseUrl}}/api/dashboard/payments/merchant-account", "host": ["{{baseUrl}}"], "path": ["api", "dashboard", "payments", "merchant-account"] },
+            "description": "Uses the server-configured FLUTTERWAVE_SECRET_KEY. In sandbox, use the test bank/account values supported by your Flutterwave test environment."
+          }
+        },
+        {
+          "name": "Get merchant settlement statuses",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/dashboard/payments/settlements", "host": ["{{baseUrl}}"], "path": ["api", "dashboard", "payments", "settlements"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Storefront and POS checkout",
+      "item": [
+        {
+          "name": "Create storefront Flutterwave checkout",
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "if (pm.response.code === 200) {",
+                "  const body = pm.response.json();",
+                "  if (body.order?.id) pm.collectionVariables.set('orderId', body.order.id);",
+                "  pm.test('Checkout response includes order and payment', () => {",
+                "    pm.expect(body.order).to.exist;",
+                "    pm.expect(body.payment).to.exist;",
+                "  });",
+                "}"
+              ]
+            }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{storefrontIdempotencyKey}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"customer\": {\n    \"name\": \"Test Buyer\",\n    \"email\": \"{{customerEmail}}\",\n    \"phone\": \"+2348012345678\"\n  },\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"paymentMethod\": \"flutterwave\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{baseUrl}}/api/public/checkout/{{storeSubdomain}}", "host": ["{{baseUrl}}"], "path": ["api", "public", "checkout", "{{storeSubdomain}}"] },
+            "description": "Requires an existing product, an active merchant subaccount, and FLUTTERWAVE_ENABLE_MARKETPLACE=true. Reuse the same Idempotency-Key only when retrying this exact request."
+          }
+        },
+        {
+          "name": "Get public order status",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/public/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["api", "public", "orders", "{{orderId}}"] }
+          }
+        },
+        {
+          "name": "Create POS CARD checkout",
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "if (pm.response.code === 201) {",
+                "  const body = pm.response.json();",
+                "  if (body.order?.id) pm.collectionVariables.set('orderId', body.order.id);",
+                "}"
+              ]
+            }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{posIdempotencyKey}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"paymentMethod\": \"CARD\",\n  \"email\": \"{{customerEmail}}\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{baseUrl}}/api/dashboard/orders", "host": ["{{baseUrl}}"], "path": ["api", "dashboard", "orders"] },
+            "description": "Requires the merchant access token and orders.manage permission, an active merchant subaccount, and marketplace payments enabled."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Direct Flutterwave diagnostics (optional comparison)",
+      "description": "These requests go directly from Postman to Flutterwave, not through Brikoh. Use only your test secret key. If direct resolution succeeds but the Brikoh request returns 503, compare the backend host/network and its configured key.",
+      "item": [
+        {
+          "name": "List Flutterwave NG banks",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{flutterwaveTestSecretKey}}", "type": "string" }] },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "https://api.flutterwave.com/v3/banks/NG", "protocol": "https", "host": ["api", "flutterwave", "com"], "path": ["v3", "banks", "NG"] }
+          }
+        },
+        {
+          "name": "Resolve sandbox bank account directly",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{flutterwaveTestSecretKey}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"account_bank\": \"{{bankCode}}\",\n  \"account_number\": \"{{testAccountNumber}}\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "https://api.flutterwave.com/v3/accounts/resolve", "protocol": "https", "host": ["api", "flutterwave", "com"], "path": ["v3", "accounts", "resolve"] },
+            "description": "Do not save a live key or a real merchant account number in Postman. This call is useful for comparing Flutterwave's direct response with Brikoh's response."
+          }
+        }
+      ]
+    }
+  ]
+}

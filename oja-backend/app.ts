@@ -118,6 +118,18 @@ export function createApp(): Express {
   // Interactive OpenAPI reference for authentication and payments. The UI
   // assets are served locally by swagger-ui-express; only the specs are static.
   app.use("/api-docs/openapi", express.static("public/openapi", { fallthrough: false }));
+  // Direct entry point for payment testing: opens the Payments spec without
+  // requiring users to select it from the combined docs dropdown.
+  app.use(
+    "/api-docs/payments",
+    swaggerUi.serve,
+    swaggerUi.setup(undefined, {
+      swaggerOptions: {
+        url: "/api-docs/openapi/payments.yaml",
+        persistAuthorization: false,
+      },
+    }),
+  );
   app.use(
     "/api-docs",
     swaggerUi.serve,

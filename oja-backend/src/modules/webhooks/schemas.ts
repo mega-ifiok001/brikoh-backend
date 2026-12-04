@@ -25,6 +25,20 @@ export const paystackWebhookSchema = z.object({
 
 export type PaystackWebhookPayload = z.infer<typeof paystackWebhookSchema>;
 
+export const flutterwaveWebhookSchema = z.object({
+  event: z.string().min(1),
+  data: z.object({
+    id: z.union([z.string().min(1), z.number().int().positive()]),
+    tx_ref: z.string().min(1),
+    status: z.string().optional(),
+    amount: z.union([z.string(), z.number()]).optional(),
+    currency: z.string().optional(),
+    app_fee: z.union([z.string(), z.number()]).optional(),
+  }).passthrough(),
+}).passthrough();
+
+export type FlutterwaveWebhookPayload = z.infer<typeof flutterwaveWebhookSchema>;
+
 /**
  * Subscription webhook payload (platform Paystack account). The data shape
  * covers charge.success / charge.failed / subscription.* / invoice.* events

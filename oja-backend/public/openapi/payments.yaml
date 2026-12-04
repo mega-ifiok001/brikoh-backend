@@ -3,8 +3,8 @@ info:
   title: Brikoh Payments API
   version: 1.0.0
   description: |
-    Payment and money movement APIs for storefront checkout, POS, manual bank transfers,
-    merchant payouts, invoices, customer credit repayments, and Brikoh subscription billing.
+    Payment and money movement APIs for Flutterwave split checkout, manual bank transfers,
+    legacy wallets, invoices, customer credit repayments, and Brikoh subscription billing.
     Examples use fake IDs and test credentials. Storefront/public endpoints do not require
     authentication. Dashboard endpoints require a merchant bearer token and tenant permissions.
 servers:
@@ -12,57 +12,60 @@ servers:
     description: Same origin as the Brikoh API
 security: []
 tags:
-  - name: Provider settings
+  - name: Merchant settlement account
   - name: Storefront and POS checkout
   - name: Bank transfers
   - name: Merchant wallet
   - name: Invoices and credit
   - name: Subscription billing
-  - name: Paystack webhooks
+  - name: Payment webhooks
 paths:
-  /api/dashboard/payments/provider:
+  /api/dashboard/payments/merchant-account:
     get:
-      tags: [Provider settings]
-      summary: Read this store's Paystack settings
-      description: Owner-only. The secret key is never returned in full.
-      operationId: getPaymentProvider
+      tags: [Merchant settlement account]
+      summary: Read this store's Flutterwave settlement account status
+      description: Returns only the verified account name, bank name and masked account number. The account number and provider identifiers are never returned.
+      operationId: getMerchantPaymentAccount
       security: [{ BearerAuth: [] }]
       responses:
         '200':
-          description: Configured state and masked key
+          description: Merchant settlement account state
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProviderView' }
-              example: { configured: true, provider: paystack, publicKey: pk_test_1234abcd, secretKeyMasked: 'sk_t••••••••efgh', updatedAt: '2026-11-23T10:00:00.000Z' }
+              schema: { $ref: '#/components/schemas/MerchantPaymentAccount' }
+              example: { configured: true, status: ACTIVE, bankName: Access Bank, accountName: Ada Market Ltd, accountNumberMasked: '••••6789', verifiedAt: '2026-11-26T10:00:00.000Z', activatedAt: '2026-11-26T10:00:02.000Z', updatedAt: '2026-11-26T10:00:02.000Z' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     put:
-      tags: [Provider settings]
-      summary: Save or replace this store's Paystack keys
-      description: Owner-only. Public/secret keys must both be test or both be live. Secret key is encrypted at rest.
-      operationId: setPaymentProvider
+      tags: [Merchant settlement account]
+      summary: Verify bank details and create the Flutterwave subaccount
+      description: Owner-only. The request is resolved through Flutterwave before account creation. The account number is encrypted at rest. An ambiguous provider timeout is marked UNKNOWN and must be reconciled before retrying.
+      operationId: configureMerchantPaymentAccount
       security: [{ BearerAuth: [] }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ProviderInput' }
-            example: { provider: paystack, publicKey: pk_test_1234abcd, secretKey: sk_test_1234abcd5678efgh }
+            schema: { $ref: '#/components/schemas/MerchantPaymentAccountInput' }
+            example: { bankCode: '044', accountNumber: '0123456789' }
       responses:
         '200':
-          description: Saved settings with the secret masked
+          description: Verified and configured settlement account
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProviderView' }
-              example: { configured: true, provider: paystack, publicKey: pk_test_1234abcd, secretKeyMasked: 'sk_t••••••••efgh', updatedAt: '2026-11-23T10:00:00.000Z' }
+              schema: { $ref: '#/components/schemas/MerchantPaymentAccount' }
+              example: { status: ACTIVE, bankName: Access Bank, accountName: Ada Market Ltd, accountNumberMasked: '••••6789', verifiedAt: '2026-11-26T10:00:00.000Z', activatedAt: '2026-11-26T10:00:02.000Z', updatedAt: '2026-11-26T10:00:02.000Z' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: Bank account verification failed }
+        '502': { $ref: '#/components/responses/ProviderError' }
   /api/dashboard/payments/settlements:
     get:
-      tags: [Provider settings]
-      summary: Get Paystack transaction and settlement status for paid orders
-      description: Owner-only. Calls Paystack with this store's credentials. Paystack does not expose per-transaction settlement batches, so settlement.status is normally UNAVAILABLE with an explanation.
+      tags: [Merchant settlement account]
+      summary: Get payment and merchant settlement status
+      description: Owner-only. Payment success and direct-to-bank settlement are tracked independently. Settlement remains PENDING until reconciliation confirms the provider's settlement.
       operationId: getOrderSettlements
       security: [{ BearerAuth: [] }]
       responses:
@@ -74,22 +77,23 @@ paths:
               example:
                 settlements:
                   - orderId: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4
-                    reference: ord_8cfab7d16f064910a663ab59
+                    reference: BRK-AB12CD34EF
                     total: '1998.00'
                     currency: NGN
                     transactionStatus: success
                     paidAt: '2026-11-23T10:10:00.000Z'
-                    settlement: { status: UNAVAILABLE, settledAt: null, detail: 'Paystack does not expose per-transaction settlement data; batch settlement is tracked separately' }
+                    settlement: { status: PENDING, settledAt: null, detail: 'Payment succeeded; merchant settlement confirmation is pending' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /api/public/checkout/{subdomain}:
     post:
       tags: [Storefront and POS checkout]
       summary: Create a storefront order and initialize payment
-      description: Public. Product prices, discount, delivery fee, currency and total are calculated server-side. paymentMethod defaults to Paystack; bank_transfer returns the store's default account and a payment reference without contacting Paystack.
+      description: Public. Product prices, discount, delivery fee and total are calculated server-side. Flutterwave is the default and requires an Idempotency-Key UUID plus an active merchant subaccount. Brikoh takes 5% commission and absorbs processing fees. bank_transfer remains an optional manual method.
       operationId: createStorefrontCheckout
       parameters:
         - { name: subdomain, in: path, required: true, schema: { type: string, example: ada-market } }
+        - { name: Idempotency-Key, in: header, required: true, description: UUID reused for retries of this exact checkout request, schema: { type: string, format: uuid }, example: 2d85b7d8-9f8f-4b9e-a9e0-2e8bc4fbe701 }
       requestBody:
         required: true
         content:
@@ -98,7 +102,7 @@ paths:
             example:
               customer: { name: Ade Buyer, email: buyer@example.com, phone: '+2348012345678' }
               items: [{ productId: 4b52e9be-daa9-47ec-8c9e-0836211712cc, quantity: 2 }]
-              paymentMethod: paystack
+              paymentMethod: flutterwave
               origin: SOCIAL
       responses:
         '200':
@@ -108,7 +112,7 @@ paths:
               schema: { $ref: '#/components/schemas/CheckoutResponse' }
               example:
                 order: { id: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4, orderNumber: BRI-2026-000123, total: '1998.00', discountAmount: '0.00', discountId: null, status: PENDING }
-                payment: { provider: paystack, reference: ord_8cfab7d16f064910a663ab59, redirectUrl: 'https://checkout.paystack.com/example' }
+                payment: { provider: flutterwave, reference: BRK-AB12CD34EF, redirectUrl: 'https://checkout.flutterwave.com/example' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -117,9 +121,11 @@ paths:
     post:
       tags: [Storefront and POS checkout]
       summary: Record a POS sale
-      description: Requires orders.manage. CASH, TRANSFER and CREDIT sales are recorded immediately. CARD creates a pending Paystack checkout and becomes paid only after a verified webhook. Prices come from catalog data.
+      description: Requires orders.manage. CASH, TRANSFER and CREDIT sales are recorded immediately. CARD creates a Flutterwave checkout, requires an active merchant subaccount and an Idempotency-Key UUID, and becomes paid only after authenticated webhook plus server-side transaction verification.
       operationId: recordPosSale
       security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, description: Required for CARD and reused for retries of the same card sale, schema: { type: string, format: uuid }, example: 2d85b7d8-9f8f-4b9e-a9e0-2e8bc4fbe701 }
       requestBody:
         required: true
         content:
@@ -131,7 +137,7 @@ paths:
               customerId: 6ba8df9c-ec82-4534-8b6f-7365bc5603d1
               email: buyer@example.com
       responses:
-        '201': { description: Sale recorded or card checkout initialized, content: { application/json: { schema: { type: object, additionalProperties: true }, example: { order: { id: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4, orderNumber: BRI-2026-000123, status: PENDING, total: '1998.00', paymentMethod: CARD }, payment: { provider: paystack, reference: ord_8cfab7d16f064910a663ab59, redirectUrl: 'https://checkout.paystack.com/example' } } } } }
+        '201': { description: Sale recorded or card checkout initialized, content: { application/json: { schema: { type: object, additionalProperties: true }, example: { order: { id: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4, orderNumber: BRI-2026-000123, status: PENDING, total: '1998.00', paymentMethod: CARD }, payment: { provider: flutterwave, reference: BRK-AB12CD34EF, redirectUrl: 'https://checkout.flutterwave.com/example' } } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -279,16 +285,33 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '502': { $ref: '#/components/responses/ProviderError' }
+  /api/webhooks/flutterwave:
+    post:
+      tags: [Payment webhooks]
+      summary: Receive Flutterwave marketplace payment events
+      description: Authenticates the configured `verif-hash`, verifies the transaction with Flutterwave, matches its ID/reference/amount/currency to a local payment attempt, then processes the payment exactly once. It does not credit a withdrawable wallet.
+      operationId: flutterwaveMarketplaceWebhook
+      parameters:
+        - { name: verif-hash, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FlutterwaveWebhook' }
+            example: { event: charge.completed, data: { id: 285959875, tx_ref: BRK-AB12CD34EF, status: successful, amount: 1998, currency: NGN, app_fee: 49.95 } }
+      responses:
+        '200': { description: Accepted or duplicate, content: { application/json: { schema: { type: object, required: [accepted, outcome], properties: { accepted: { type: boolean, const: true }, outcome: { type: string, enum: [PROCESSED, DUPLICATE, IGNORED] } } }, example: { accepted: true, outcome: PROCESSED } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { description: Invalid Flutterwave secret hash }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /api/webhooks/paystack:
     post:
-      tags: [Paystack webhooks]
-      summary: Receive merchant Paystack charge and transfer events
+      tags: [Payment webhooks]
+      summary: Process legacy Paystack charge and transfer events
       description: |
-        Provider callback. Send the exact raw JSON body and x-paystack-signature HMAC-SHA512.
-        The API resolves the store from the order or payout reference and validates the signature
-        using that store's secret. charge.success atomically marks the order PAID, decrements stock
-        and credits the wallet. charge.failed marks the order failed. transfer.success completes
-        a payout; transfer.failed reverses its debit. Event IDs are deduplicated.
+        Retained only to process historical or in-flight Paystack transactions and payouts during migration.
+        New marketplace checkout does not use this route. Event IDs are deduplicated.
       operationId: paystackWebhook
       parameters:
         - { name: x-paystack-signature, in: header, required: true, schema: { type: string } }
@@ -453,7 +476,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /api/webhooks/paystack-subscriptions:
     post:
-      tags: [Paystack webhooks]
+      tags: [Payment webhooks]
       summary: Receive Brikoh subscription billing events
       description: Provider callback signed with Brikoh's platform Paystack secret, separate from store-specific keys. Exact raw request bytes are used for x-paystack-signature verification.
       operationId: paystackSubscriptionWebhook
@@ -477,23 +500,25 @@ components:
       bearerFormat: JWT
       description: Merchant access token; tenant identity and permissions are checked on dashboard routes.
   schemas:
-    ProviderInput:
+    MerchantPaymentAccountInput:
       type: object
       additionalProperties: false
-      required: [provider, publicKey, secretKey]
+      required: [bankCode, accountNumber]
       properties:
-        provider: { type: string, enum: [paystack] }
-        publicKey: { type: string, pattern: '^pk_(test|live)_[A-Za-z0-9]+$' }
-        secretKey: { type: string, pattern: '^sk_(test|live)_[A-Za-z0-9]+$', writeOnly: true }
-    ProviderView:
+        bankCode: { type: string, minLength: 2, maxLength: 32, description: Flutterwave NG bank code }
+        accountNumber: { type: string, pattern: '^\d{10}$', writeOnly: true }
+    MerchantPaymentAccount:
       type: object
-      required: [configured, provider, publicKey, secretKeyMasked, updatedAt]
+      required: [configured, status]
       properties:
         configured: { type: boolean }
-        provider: { type: string, enum: [paystack] }
-        publicKey: { type: [string, 'null'] }
-        secretKeyMasked: { type: [string, 'null'] }
-        updatedAt: { type: [string, 'null'], format: date-time }
+        status: { type: [string, 'null'], enum: [CREATING, ACTIVE, FAILED, UNKNOWN, SUSPENDED, 'null'] }
+        bankName: { type: string }
+        accountName: { type: string }
+        accountNumberMasked: { type: string, example: '••••6789' }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        activatedAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: string, format: date-time }
     Settlement:
       type: object
       required: [orderId, reference, total, currency, transactionStatus, paidAt, settlement]
@@ -502,9 +527,9 @@ components:
         reference: { type: string }
         total: { type: string }
         currency: { type: string }
-        transactionStatus: { type: string, enum: [success, failed, pending, unavailable] }
+        transactionStatus: { type: string, enum: [success, failed, pending] }
         paidAt: { type: [string, 'null'], format: date-time }
-        settlement: { type: object, required: [status, settledAt, detail], properties: { status: { type: string, enum: [SETTLED, UNAVAILABLE] }, settledAt: { type: [string, 'null'], format: date-time }, detail: { type: [string, 'null'] } } }
+        settlement: { type: object, required: [status, settledAt, detail], properties: { status: { type: string, enum: [NOT_STARTED, PENDING, PARTIALLY_SETTLED, SETTLED, FAILED, UNKNOWN] }, settledAt: { type: [string, 'null'], format: date-time }, detail: { type: string } } }
     CheckoutRequest:
       type: object
       additionalProperties: false
@@ -513,7 +538,7 @@ components:
         customer: { type: object, required: [name, email], properties: { name: { type: string, maxLength: 200 }, email: { type: string, format: email }, phone: { type: string, maxLength: 30 } } }
         items: { type: array, minItems: 1, maxItems: 50, items: { type: object, required: [productId, quantity], properties: { productId: { type: string }, variantId: { type: string }, quantity: { type: integer, minimum: 1, maximum: 9999 } } } }
         discountCode: { type: string, minLength: 3, maxLength: 40, pattern: '^[A-Za-z0-9-]+$' }
-        paymentMethod: { type: string, enum: [paystack, bank_transfer], default: paystack }
+        paymentMethod: { type: string, enum: [flutterwave, bank_transfer], default: flutterwave }
         origin: { type: string, enum: [DIRECT, SOCIAL, MARKETPLACE, REFERRAL] }
         deliveryOptionId: { type: string, format: uuid }
         deliveryAddress: { type: string, maxLength: 500 }
@@ -526,7 +551,7 @@ components:
       required: [order, payment]
       properties:
         order: { type: object, required: [id, orderNumber, total, discountAmount, discountId, status], properties: { id: { type: string, format: uuid }, orderNumber: { type: string }, total: { type: string }, discountAmount: { type: string }, discountId: { type: [string, 'null'] }, status: { type: string, enum: [PENDING] } } }
-        payment: { type: object, required: [provider, reference, redirectUrl], properties: { provider: { type: string, enum: [paystack, bank_transfer] }, reference: { type: string }, redirectUrl: { type: string, description: Empty for bank transfer; hosted URL for Paystack. }, bankDetails: { type: object, properties: { bankName: { type: string }, accountName: { type: string }, accountNumber: { type: string }, reference: { type: string } } } } }
+        payment: { type: object, required: [provider, reference, redirectUrl], properties: { provider: { type: string, enum: [flutterwave, bank_transfer] }, reference: { type: string }, redirectUrl: { type: string, description: Empty for bank transfer; hosted URL for Flutterwave. }, bankDetails: { type: object, properties: { bankName: { type: string }, accountName: { type: string }, accountNumber: { type: string }, reference: { type: string } } } } }
     PosSaleRequest:
       type: object
       additionalProperties: false
@@ -600,6 +625,12 @@ components:
         createdAt: { type: string, format: date-time }
         processedAt: { type: [string, 'null'], format: date-time }
         bankAccount: { type: object, required: [id, maskedAccountNumber, bankName, accountName], properties: { id: { type: string, format: uuid }, maskedAccountNumber: { type: [string, 'null'] }, bankName: { type: string }, accountName: { type: string } } }
+    FlutterwaveWebhook:
+      type: object
+      required: [event, data]
+      properties:
+        event: { type: string }
+        data: { type: object, required: [id, tx_ref], properties: { id: { oneOf: [{ type: string }, { type: integer }] }, tx_ref: { type: string }, status: { type: string }, amount: { oneOf: [{ type: string }, { type: number }] }, currency: { type: string }, app_fee: { oneOf: [{ type: string }, { type: number }] } }, additionalProperties: true }
     PaystackWebhook:
       type: object
       required: [event, data]

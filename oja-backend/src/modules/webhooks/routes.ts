@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   paystackSubscriptionWebhookHandler,
   paystackWebhookHandler,
+  flutterwaveMarketplaceWebhookHandler,
   shipbubbleWebhookHandler,
 } from "./controller.js";
 
@@ -16,6 +17,9 @@ webhooksRouter.post("/paystack", paystackWebhookHandler);
 // separate signature domain (PLATFORM_PAYSTACK_SECRET_KEY) from the order
 // webhook above.
 webhooksRouter.post("/paystack-subscriptions", paystackSubscriptionWebhookHandler);
+// Flutterwave sends the configured secret hash in `verif-hash`. The handler
+// verifies it before reading transaction data or writing payment state.
+webhooksRouter.post("/flutterwave", flutterwaveMarketplaceWebhookHandler);
 // Shipbubble's published webhook docs do not specify a signature header;
 // the configured high-entropy callback path is the bearer credential.
 webhooksRouter.post("/shipbubble/:webhookSecret", shipbubbleWebhookHandler);

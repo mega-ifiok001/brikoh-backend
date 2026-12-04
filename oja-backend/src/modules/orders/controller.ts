@@ -27,7 +27,7 @@ export async function checkoutHandler(
     }
     res
       .status(200)
-      .json(await initiateCheckout(store.storeId, req.body, undefined, store.currency));
+      .json(await initiateCheckout(store.storeId, req.body, undefined, store.currency, req.get("Idempotency-Key") ?? undefined));
   } catch (err) {
     next(err);
   }
@@ -60,7 +60,9 @@ export async function recordPosSaleHandler(
     return;
   }
   try {
-    res.status(201).json(await recordPosSale(tenant.storeId, tenant.staffMemberId, req.body));
+    res.status(201).json(
+      await recordPosSale(tenant.storeId, tenant.staffMemberId, req.body, undefined, req.get("Idempotency-Key") ?? undefined),
+    );
   } catch (err) {
     next(err);
   }

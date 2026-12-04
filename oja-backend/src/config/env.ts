@@ -108,6 +108,17 @@ const envSchema = z.object({
   PLATFORM_PAYSTACK_PUBLIC_KEY: z
     .string()
     .regex(/^pk_(test|live)_[A-Za-z0-9]+$/, "PLATFORM_PAYSTACK_PUBLIC_KEY must be a Paystack pk_ key"),
+  // Flutterwave is platform-owned: one account handles marketplace checkout
+  // and Brikoh subscriptions. The feature remains disabled until Flutterwave
+  // approves the marketplace model and production settings are configured.
+  FLUTTERWAVE_SECRET_KEY: z.string().min(1).optional(),
+  FLUTTERWAVE_WEBHOOK_SECRET_HASH: z.string().min(32).optional(),
+  FLUTTERWAVE_ENABLE_MARKETPLACE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  FLUTTERWAVE_MARKETPLACE_COMMISSION_BPS: z.coerce.number().int().min(0).max(10_000).default(500),
+  FLUTTERWAVE_SETTLEMENT_SWEEP_INTERVAL_MS: durationSchema.default("1h").transform(durationToMs),
   // Grace window a PAST_DUE subscription stays usable for after a failed
   // renewal charge, before enforcement kicks in (default 3 days).
   SUBSCRIPTION_GRACE_PERIOD_MS: durationSchema.default("3d").transform(durationToMs),
@@ -141,6 +152,15 @@ const envSchema = z.object({
   SHIPBUBBLE_MODE: z.enum(["sandbox", "live"]).default("sandbox"),
   SHIPBUBBLE_ENABLE_LIVE: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   SHIPBUBBLE_WEBHOOK_SECRET: z.string().min(32).optional(),
+}).superRefine((config, context) => {
+  if (config.FLUTTERWAVE_ENABLE_MARKETPLACE) {
+    if (config.FLUTTERWAVE_SECRET_KEY === undefined) {
+      context.addIssue({ code: "custom", path: ["FLUTTERWAVE_SECRET_KEY"], message: "Required when Flutterwave marketplace payments are enabled" });
+    }
+    if (config.FLUTTERWAVE_WEBHOOK_SECRET_HASH === undefined) {
+      context.addIssue({ code: "custom", path: ["FLUTTERWAVE_WEBHOOK_SECRET_HASH"], message: "Required when Flutterwave marketplace payments are enabled" });
+    }
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;
