@@ -34,6 +34,7 @@ function assertKindStatus(kind: $Enums.DeliveryKind | null, status: FulfillmentS
 export interface FulfillmentView {
   status: FulfillmentStatus;
   provider: string | null;
+  packageSize: string | null;
   courierName: string | null;
   courierPhone: string | null;
   shipmentReference: string | null;
@@ -55,6 +56,7 @@ export async function getFulfillment(storeId: string, orderId: string): Promise<
     select: {
       fulfillmentStatus: true,
       deliveryProvider: true,
+      shipbubblePackageSize: true,
       courierName: true,
       courierPhone: true,
       shipmentReference: true,
@@ -77,6 +79,7 @@ export async function getFulfillment(storeId: string, orderId: string): Promise<
   return {
     status: order.fulfillmentStatus,
     provider: order.deliveryProvider,
+    packageSize: order.shipbubblePackageSize,
     courierName: order.courierName,
     courierPhone: order.courierPhone,
     shipmentReference: order.shipmentReference,

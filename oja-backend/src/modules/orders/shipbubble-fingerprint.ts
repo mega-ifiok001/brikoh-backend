@@ -10,9 +10,10 @@ export function cartFingerprint(
   context: CartContext,
   configuration: {
     categoryId: number;
-    packageLengthCm: { toFixed(n: number): string };
-    packageWidthCm: { toFixed(n: number): string };
-    packageHeightCm: { toFixed(n: number): string };
+    packageSize: string;
+    length: number;
+    width: number;
+    height: number;
   },
   priceOf: (entry: CartEntry, context: CartContext) => string,
 ): string {
@@ -25,15 +26,18 @@ export function cartFingerprint(
         quantity: entry.quantity,
         unitAmount: priceOf(entry, context),
         unitWeightKg: product.shippingWeightKg?.toFixed(3) ?? null,
+        shipbubbleCategoryId: product.shipbubbleCategoryId,
+        shipbubbleBoxSizeId: product.shipbubbleBoxSizeId,
       };
     })
     .sort((a, b) => `${a.productId}:${a.variantId ?? ""}`.localeCompare(`${b.productId}:${b.variantId ?? ""}`));
   return hash({
     lines,
     categoryId: configuration.categoryId,
-    packageLengthCm: configuration.packageLengthCm.toFixed(2),
-    packageWidthCm: configuration.packageWidthCm.toFixed(2),
-    packageHeightCm: configuration.packageHeightCm.toFixed(2),
+    packageSize: configuration.packageSize,
+    packageLengthCm: configuration.length.toFixed(2),
+    packageWidthCm: configuration.width.toFixed(2),
+    packageHeightCm: configuration.height.toFixed(2),
   });
 }
 

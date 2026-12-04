@@ -26,16 +26,11 @@ function toFiniteNumber(value: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-async function receiverAddressCode(
+async function validatedAddressCode(
   storeId: string,
-  input: ShipbubbleRatesInput,
+  addressRole: "merchant_pickup" | "customer_delivery",
+  contact: { name: string; email: string; phone: string; address: string },
 ): Promise<number> {
-  const contact = {
-    name: input.customer.name,
-    email: input.customer.email,
-    phone: input.deliveryPhone,
-    address: `${input.deliveryAddress}, ${input.deliveryCity}, ${input.deliveryState}, Nigeria`,
-  };
   const fingerprint = addressFingerprint(contact);
   const prisma = getPrismaClient();
   const cached = await prisma.shipbubbleAddressCache.findUnique({
@@ -49,7 +44,10 @@ async function receiverAddressCode(
     validated = await shipbubbleClient.validateAddress(contact);
   } catch (error) {
     if (error instanceof ShipbubbleApiError) {
-      throw new AppError(422, "DELIVERY_ADDRESS_UNSUPPORTED", "Shipbubble could not validate this delivery address; choose manual delivery or pickup");
+      if (addressRole === "merchant_pickup") {
+        throw new AppError(422, "SHIPBUBBLE_PICKUP_ADDRESS_INVALID", "Shipbubble could not validate the merchant's pickup address. The merchant should update the store's main branch address.");
+      }
+      throw new AppError(422, "SHIPBUBBLE_CUSTOMER_ADDRESS_INVALID", "Shipbubble could not validate the customer's delivery address. Check the street address, city, state and phone number, or choose manual delivery or pickup.");
     }
     throw error;
   }
@@ -72,28 +70,92 @@ async function receiverAddressCode(
 
 export async function createShipbubbleRates(storeId: string, rawInput: unknown) {
   const input = validateOrThrow(shipbubbleRatesSchema, rawInput) as ShipbubbleRatesInput;
+  if (input.deliveryOptionId !== "shipbubble") {
+    throw new AppError(404, "DELIVERY_OPTION_NOT_FOUND", "Shipbubble is offered automatically; select its storefront option");
+  }
   const prisma = getPrismaClient();
-  const [config, option, store] = await Promise.all([
-    prisma.shipbubbleStoreConfig.findUnique({ where: { storeId } }),
-    prisma.deliveryOption.findFirst({
-      where: { id: input.deliveryOptionId, storeId, isActive: true, kind: "DELIVERY", provider: "SHIPBUBBLE" },
-      select: { id: true, name: true },
-    }),
-    prisma.store.findUnique({ where: { id: storeId }, select: { defaultBranchId: true } }),
-  ]);
-  if (config === null) throw new AppError(409, "SHIPBUBBLE_NOT_CONFIGURED", "This store has not configured Shipbubble pickup and package details");
-  if (option === null) throw new AppError(404, "DELIVERY_OPTION_NOT_FOUND", "Shipbubble delivery option is unavailable");
-  if (store?.defaultBranchId === null || store === null) throw new AppError(409, "STORE_NOT_CONFIGURED", "This store has no default branch");
+  const store = await prisma.store.findUnique({
+    where: { id: storeId },
+    select: {
+      name: true,
+      location: true,
+      businessPhone: true,
+      defaultBranchId: true,
+      defaultBranch: { select: { name: true, address: true } },
+      owner: { select: { account: { select: { email: true, firstName: true, lastName: true } } } },
+    },
+  });
+  if (store === null || store.defaultBranchId === null || store.defaultBranch === null) {
+    throw new AppError(409, "STORE_NOT_CONFIGURED", "This store has no default branch");
+  }
+  if (store.defaultBranch.address === null || store.defaultBranch.address.trim().length === 0) {
+    throw new AppError(409, "STORE_SHIPPING_ADDRESS_REQUIRED", "Add the store's pickup address to its main branch to show live courier prices");
+  }
+  const account = store.owner?.account;
+  const senderName = [account?.firstName, account?.lastName].filter(Boolean).join(" ") || store.name;
+  if (!account?.email) throw new AppError(409, "STORE_CONTACT_REQUIRED", "The store owner needs a verified email address for delivery bookings");
+  const branchAddress = store.defaultBranch.address.trim();
+  const locationSuffix = branchAddress.toLowerCase().includes(store.location.trim().toLowerCase())
+    ? ""
+    : `, ${store.location.trim()}`;
+  const senderCode = await validatedAddressCode(storeId, "merchant_pickup", {
+    name: senderName,
+    email: account.email,
+    phone: store.businessPhone,
+    address: `${branchAddress}${locationSuffix}, Nigeria`,
+  });
 
   const quantities = aggregateCartItems(input.items);
   const context = await loadCartContext(storeId, store.defaultBranchId, quantities);
   assertCartAvailable(quantities, context);
   const missingWeights = [...quantities.values()].filter((line) => context.byId.get(line.productId)?.shippingWeightKg == null);
   if (missingWeights.length > 0) {
-    throw new AppError(409, "SHIPPING_WEIGHT_REQUIRED", "Add a shipping weight to every cart product before using Shipbubble");
+    throw new AppError(409, "SHIPPING_WEIGHT_REQUIRED", "Live courier prices are unavailable because a cart product is missing its shipping weight; choose manual delivery or pickup");
   }
 
-  const receiverCode = await receiverAddressCode(storeId, input);
+  const missingShippingDetails = [...quantities.values()].filter((line) => {
+    const product = context.byId.get(line.productId)!;
+    return product.shipbubbleCategoryId === null || product.shipbubbleBoxSizeId === null;
+  });
+  if (missingShippingDetails.length > 0) {
+    throw new AppError(409, "SHIPBUBBLE_PRODUCT_DETAILS_REQUIRED", "Live courier prices are unavailable because a product is missing its Shipbubble category or package size; choose manual delivery or pickup");
+  }
+
+  const totalWeightKg = [...quantities.values()].reduce((sum, line) => {
+    const weight = Number(context.byId.get(line.productId)!.shippingWeightKg!.toString());
+    return sum + weight * line.quantity;
+  }, 0);
+  const providerBoxes = await shipbubbleClient.fetchBoxes();
+  const cartLines = [...quantities.values()];
+  const categoryIds = new Set(cartLines.map((line) => context.byId.get(line.productId)!.shipbubbleCategoryId!));
+  if (categoryIds.size !== 1) {
+    throw new AppError(409, "SHIPBUBBLE_MIXED_CATEGORIES", "Shipbubble can quote one package category per order; split this cart or choose manual delivery or pickup");
+  }
+  const boxDetails = cartLines.map((line) => {
+    const product = context.byId.get(line.productId)!;
+    const box = providerBoxes.find((item) => item.box_size_id === product.shipbubbleBoxSizeId);
+    if (box === undefined) throw new AppError(409, "SHIPBUBBLE_PACKAGE_SIZE_UNAVAILABLE", `The package size saved for ${product.name} is no longer available; update the product shipping details`);
+    return { line, product, box };
+  });
+  const packageDimension = {
+    length: Math.max(...boxDetails.map(({ box }) => box.length)),
+    width: Math.max(...boxDetails.map(({ box }) => box.width)),
+    height: boxDetails.reduce((total, { line, box }) => total + box.height * line.quantity, 0),
+  };
+  const packageSizeNames = [...new Set(boxDetails.map(({ box }) => box.name))];
+  const packageSize = packageSizeNames.length === 1 ? packageSizeNames[0]! : "Combined parcel";
+  const packageMaxWeightKg = Math.max(...boxDetails.map(({ box }) => box.max_weight));
+  if (totalWeightKg > packageMaxWeightKg) {
+    throw new AppError(409, "SHIPBUBBLE_PACKAGE_WEIGHT_EXCEEDED", "This cart is heavier than the selected product package allows; update product package sizes or choose manual delivery or pickup");
+  }
+  const categoryId = categoryIds.values().next().value as number;
+
+  const receiverCode = await validatedAddressCode(storeId, "customer_delivery", {
+    name: input.customer.name,
+    email: input.customer.email,
+    phone: input.deliveryPhone,
+    address: `${input.deliveryAddress}, ${input.deliveryCity}, ${input.deliveryState}, Nigeria`,
+  });
   const packageItems = [...quantities.values()].map((line) => {
     const product = context.byId.get(line.productId)!;
     return {
@@ -107,16 +169,12 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   let rateData: Record<string, unknown>;
   try {
     rateData = await shipbubbleClient.fetchRates({
-      sender_address_code: config.senderAddressCode,
+      sender_address_code: senderCode,
       reciever_address_code: receiverCode,
       pickup_date: localPickupDate(),
-      category_id: config.categoryId,
+      category_id: categoryId,
       package_items: packageItems,
-      package_dimension: {
-        length: Number(config.packageLengthCm),
-        width: Number(config.packageWidthCm),
-        height: Number(config.packageHeightCm),
-      },
+      package_dimension: packageDimension,
       ...(input.deliveryInstructions ? { delivery_instructions: input.deliveryInstructions } : {}),
     });
   } catch (error) {
@@ -156,7 +214,7 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   }
 
   const [cartHash, destinationHash] = [
-    cartFingerprint(quantities, context, config, (line, ctx) => effectiveUnitPrice(line, ctx).toFixed(2)),
+    cartFingerprint(quantities, context, { categoryId, ...packageDimension, packageSize }, (line, ctx) => effectiveUnitPrice(line, ctx).toFixed(2)),
     destinationFingerprint({
       name: input.customer.name,
       email: input.customer.email,
@@ -170,8 +228,9 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   const quote = await prisma.shipbubbleRateQuote.create({
     data: {
       storeId,
-      deliveryOptionId: option.id,
+      deliveryOptionId: null,
       requestToken,
+      packageSize,
       cartFingerprint: cartHash,
       destinationFingerprint: destinationHash,
       courierRates: rawCouriers as Prisma.InputJsonValue,
@@ -179,7 +238,7 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
     },
     select: { id: true, expiresAt: true },
   });
-  return { quoteId: quote.id, expiresAt: quote.expiresAt, options: courierOptions };
+  return { quoteId: quote.id, expiresAt: quote.expiresAt, packageSize, estimatedWeightKg: Number(totalWeightKg.toFixed(3)), options: courierOptions };
 }
 
 export interface SelectedShipbubbleRate {
@@ -191,27 +250,20 @@ export interface SelectedShipbubbleRate {
   customerFee: string;
   providerFee: string;
   currency: string;
+  packageSize: string;
 }
-
-type ShipbubbleQuoteConfig = {
-  categoryId: number;
-  packageLengthCm: Prisma.Decimal;
-  packageWidthCm: Prisma.Decimal;
-  packageHeightCm: Prisma.Decimal;
-};
 
 export async function verifyShipbubbleCheckoutQuote(input: {
   storeId: string;
-  optionId: string;
+  optionId: string | null;
   quoteId: string;
   courierId: string;
   serviceCode: string;
   quantities: Map<string, CartEntry>;
   context: CartContext;
-  config: ShipbubbleQuoteConfig;
   destination: { name: string; email: string; phone: string; address: string; city: string; state: string; instructions?: string };
 }): Promise<SelectedShipbubbleRate> {
-  const { storeId, optionId, quoteId, courierId, serviceCode, quantities, context, config, destination } = input;
+  const { storeId, optionId, quoteId, courierId, serviceCode, quantities, context, destination } = input;
   const quote = await getPrismaClient().shipbubbleRateQuote.findFirst({
     where: {
       id: quoteId,
@@ -220,10 +272,28 @@ export async function verifyShipbubbleCheckoutQuote(input: {
       consumedAt: null,
       expiresAt: { gt: new Date() },
     },
-    select: { id: true, requestToken: true, cartFingerprint: true, destinationFingerprint: true, courierRates: true },
+    select: { id: true, requestToken: true, packageSize: true, cartFingerprint: true, destinationFingerprint: true, courierRates: true },
   });
   if (quote === null) throw new AppError(409, "SHIPBUBBLE_QUOTE_EXPIRED", "Delivery rates expired; request updated rates");
-  const currentCartHash = cartFingerprint(quantities, context, config, (line, ctx) => effectiveUnitPrice(line, ctx).toFixed(2));
+  const providerBoxes = await shipbubbleClient.fetchBoxes();
+  const cartLines = [...quantities.values()];
+  const categoryIds = new Set(cartLines.map((line) => context.byId.get(line.productId)!.shipbubbleCategoryId!));
+  if (categoryIds.size !== 1) throw new AppError(409, "SHIPBUBBLE_MIXED_CATEGORIES", "Shipbubble can quote one package category per order");
+  const boxDetails = cartLines.map((line) => {
+    const product = context.byId.get(line.productId)!;
+    const box = providerBoxes.find((item) => item.box_size_id === product.shipbubbleBoxSizeId);
+    if (box === undefined) throw new AppError(409, "SHIPBUBBLE_PACKAGE_SIZE_UNAVAILABLE", "A product package size is no longer available; request updated rates");
+    return { line, box };
+  });
+  const packageDimension = {
+    length: Math.max(...boxDetails.map(({ box }) => box.length)),
+    width: Math.max(...boxDetails.map(({ box }) => box.width)),
+    height: boxDetails.reduce((total, { line, box }) => total + box.height * line.quantity, 0),
+  };
+  const packageSizeNames = [...new Set(boxDetails.map(({ box }) => box.name))];
+  const packageSize = packageSizeNames.length === 1 ? packageSizeNames[0]! : "Combined parcel";
+  const categoryId = categoryIds.values().next().value as number;
+  const currentCartHash = cartFingerprint(quantities, context, { categoryId, ...packageDimension, packageSize }, (line, ctx) => effectiveUnitPrice(line, ctx).toFixed(2));
   const currentDestinationHash = destinationFingerprint(destination);
   if (quote.cartFingerprint !== currentCartHash || quote.destinationFingerprint !== currentDestinationHash) {
     throw new AppError(409, "SHIPBUBBLE_QUOTE_MISMATCH", "Cart or delivery details changed; request updated rates");
@@ -250,6 +320,7 @@ export async function verifyShipbubbleCheckoutQuote(input: {
     customerFee: fee.toFixed(2),
     providerFee: (providerFee ?? fee).toFixed(2),
     currency: String(rate.rate_card_currency ?? rate.currency ?? "NGN"),
+    packageSize,
   };
 }
 

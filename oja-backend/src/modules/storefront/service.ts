@@ -1,6 +1,7 @@
 import type { $Enums, Prisma } from "../../../generated/prisma/client.js";
 import { AppError } from "../../lib/AppError.js";
 import { getPrismaClient } from "../../lib/prisma.js";
+import { shipbubbleClient } from "../../lib/providers/shipbubble.js";
 import { validateOrThrow } from "../../lib/validate.js";
 import { logStoreActivity } from "../activity/service.js";
 import {
@@ -147,6 +148,7 @@ export async function getPublicStorefront(
         id: string;
         name: string;
         kind: $Enums.DeliveryKind;
+        provider: $Enums.DeliveryProvider | "SHIPBUBBLE";
         description: string | null;
         baseFee: string;
       }[];
@@ -155,7 +157,12 @@ export async function getPublicStorefront(
   const prisma = getPrismaClient();
   const store = await prisma.store.findUnique({
     where: { id: storeId },
-    select: { name: true, subdomain: true, storefrontSettings: true },
+    select: {
+      name: true,
+      subdomain: true,
+      storefrontSettings: true,
+      defaultBranch: { select: { address: true } },
+    },
   });
   if (store === null) {
     throw new AppError(404, "STORE_NOT_FOUND", "No store exists at that subdomain");
@@ -194,12 +201,13 @@ export async function getPublicStorefront(
     // The buyer's fulfilment choices (active, ordered). The fee is the
     // option's own baseFee; the server recomputes it at checkout.
     prisma.deliveryOption.findMany({
-      where: { storeId, isActive: true },
+      where: { storeId, isActive: true, provider: "MANUAL" },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       select: {
         id: true,
         name: true,
         kind: true,
+        provider: true,
         description: true,
         baseFee: true,
       },
@@ -215,12 +223,25 @@ export async function getPublicStorefront(
     ...mergeStored(store.storefrontSettings),
     campaign: liveCampaign ?? null,
     availablePaymentMethods,
-    deliveryOptions: deliveryOptions.map((option) => ({
-      id: option.id,
-      name: option.name,
-      kind: option.kind,
-      description: option.description,
-      baseFee: option.baseFee.toFixed(2),
-    })),
+    deliveryOptions: [
+      ...deliveryOptions.map((option) => ({
+        id: option.id,
+        name: option.name,
+        kind: option.kind,
+        provider: option.provider,
+        description: option.description,
+        baseFee: option.baseFee.toFixed(2),
+      })),
+      ...(shipbubbleClient.canQuote() && store.defaultBranch?.address
+        ? [{
+            id: "shipbubble",
+            name: "Shipbubble delivery",
+            kind: "DELIVERY" as const,
+            provider: "SHIPBUBBLE" as const,
+            description: "Choose a courier and see its live price at checkout",
+            baseFee: "0.00",
+          }]
+        : []),
+    ],
   };
 }

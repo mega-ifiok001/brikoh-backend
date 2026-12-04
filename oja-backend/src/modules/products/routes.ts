@@ -7,6 +7,7 @@ import {
   confirmBulkImportHandler,
   createProductHandler,
   getProductHandler,
+  getProductShippingOptionsHandler,
   listProductsHandler,
   publishProductHandler,
   restoreVariantHandler,
@@ -29,6 +30,7 @@ const writeRateLimit = rateLimit({ windowMs: 60_000, max: 60 });
 
 productsRouter.post("/", createProductHandler);
 productsRouter.get("/", listProductsHandler);
+productsRouter.get("/shipping-options", getProductShippingOptionsHandler);
 productsRouter.post("/bulk/import", bulkImportRateLimit, startBulkImportHandler);
 productsRouter.post("/bulk/confirm", bulkImportRateLimit, confirmBulkImportHandler);
 productsRouter.get("/:productId", getProductHandler);

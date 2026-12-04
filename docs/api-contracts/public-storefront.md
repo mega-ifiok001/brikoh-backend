@@ -61,6 +61,7 @@ Status: `200`
       "id": "opt_01...",
       "name": "Pick up at store",
       "kind": "PICKUP",
+      "provider": "MANUAL",
       "description": "Mon-Fri, 10am-4pm",
       "baseFee": "0"
     },
@@ -68,8 +69,17 @@ Status: `200`
       "id": "opt_02...",
       "name": "Delivery Rider",
       "kind": "DELIVERY",
+      "provider": "MANUAL",
       "description": "Same-day rider",
       "baseFee": "2000"
+    },
+    {
+      "id": "shipbubble",
+      "name": "Shipbubble delivery",
+      "kind": "DELIVERY",
+      "provider": "SHIPBUBBLE",
+      "description": "Choose a courier and see its live price at checkout",
+      "baseFee": "0.00"
     }
   ]
 }
@@ -89,13 +99,12 @@ the store can actually accept, so the storefront UI can hide an option
 An empty array means the store has configured nothing yet. It is computed
 at read time and never stored.
 
-`deliveryOptions` is the store's active fulfilment choices, in `sortOrder`
-(see `dashboard-delivery-options.md`). The buyer picks one at checkout
-(`public-checkout.md`); when at least one is present a selection is
-required. `kind` is `PICKUP` or `DELIVERY`; the delivery fee is the option's
-own `baseFee` (a decimal string) — no zones or distance pricing in Phase 1.
-A `DELIVERY` option additionally requires the buyer to enter their address at
-checkout.
+`deliveryOptions` includes the store's active manual delivery and pickup
+choices plus an automatic Shipbubble choice when Brikoh's platform
+integration and the store's Main Branch address are available. The customer
+uses `id: "shipbubble"` to request live rates; its displayed `baseFee` is
+not the actual courier price. The selected live quote supplies the fee at
+checkout. See `shipbubble-integration.md`.
 
 Unset settings fall back to the same defaults as the dashboard read
 (see `dashboard-settings.md`).

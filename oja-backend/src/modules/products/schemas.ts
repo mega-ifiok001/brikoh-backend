@@ -251,6 +251,8 @@ export const createProductSchema = z
     coverImageUrl: coverImageUrlSchema.optional(),
     discountPrice: discountPriceSchema.optional().nullable(),
     shippingWeightKg: shippingWeightKgSchema.optional().nullable(),
+    shipbubbleCategoryId: z.number().int().positive().nullable().optional(),
+    shipbubbleBoxSizeId: z.number().int().positive().nullable().optional(),
     lowStockThreshold: lowStockThresholdSchema.optional(),
     expiryDate: expiryDateSchema.optional(),
     categoryId: catalogRefSchema.optional().nullable(),
@@ -284,6 +286,10 @@ export const createProductSchema = z
     path: ["options"],
   })
   .refine(
+    (data) => (data.shipbubbleCategoryId == null) === (data.shipbubbleBoxSizeId == null),
+    { message: "shipbubbleCategoryId and shipbubbleBoxSizeId must both be set or both be null", path: ["shipbubbleCategoryId"] },
+  )
+  .refine(
     (data) =>
       data.discountPrice === null ||
       data.discountPrice === undefined ||
@@ -303,6 +309,8 @@ export const updateProductSchema = z
     coverImageUrl: coverImageUrlSchema,
     discountPrice: discountPriceSchema.nullable(),
     shippingWeightKg: shippingWeightKgSchema.nullable(),
+    shipbubbleCategoryId: z.number().int().positive().nullable(),
+    shipbubbleBoxSizeId: z.number().int().positive().nullable(),
     lowStockThreshold: lowStockThresholdSchema,
     expiryDate: expiryDateSchema,
     categoryId: catalogRefSchema.nullable(),
