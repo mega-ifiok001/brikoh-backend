@@ -34,6 +34,8 @@ export interface DeliveryOptionView {
   pickupLocationId: string | null;
   pickupLocation: { id: string; name: string; address: string | null } | null;
   pickupAddressText: string | null;
+  pickupInstructions: string | null;
+  pickupHours: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -54,6 +56,8 @@ type OptionRow = {
   pickupLocationId: string | null;
   pickupLocation: { id: string; name: string; address: string | null } | null;
   pickupAddressText: string | null;
+  pickupInstructions: string | null;
+  pickupHours: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -71,6 +75,8 @@ function toView(row: OptionRow): DeliveryOptionView {
     pickupLocationId: row.pickupLocationId,
     pickupLocation: row.pickupLocation,
     pickupAddressText: row.pickupAddressText,
+    pickupInstructions: row.pickupInstructions,
+    pickupHours: row.pickupHours,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -87,18 +93,31 @@ export async function listDeliveryOptions(storeId: string): Promise<DeliveryOpti
     .map(toView);
 }
 
-/** Validates a pickupLocationId belongs to the store (404 otherwise). */
-async function assertPickupLocation(
+/** Validates a pickup location belongs to the store and returns its address. */
+async function getPickupLocationAddress(
   storeId: string,
   pickupLocationId: string | null | undefined,
-): Promise<void> {
-  if (pickupLocationId === null || pickupLocationId === undefined) return;
+): Promise<string | null> {
+  if (pickupLocationId === null || pickupLocationId === undefined) return null;
   const location = await getPrismaClient().location.findFirst({
     where: { id: pickupLocationId, storeId },
-    select: { id: true },
+    select: { address: true },
   });
   if (location === null) {
     throw new AppError(404, "NOT_FOUND", "Pickup location not found");
+  }
+  return location.address;
+}
+
+async function requirePickupAddress(
+  storeId: string,
+  kind: $Enums.DeliveryKind,
+  pickupLocationId: string | null | undefined,
+  pickupAddressText: string | null | undefined,
+): Promise<void> {
+  const locationAddress = await getPickupLocationAddress(storeId, pickupLocationId);
+  if (kind === "PICKUP" && !(pickupAddressText?.trim() || locationAddress?.trim())) {
+    throw new AppError(400, "PICKUP_ADDRESS_REQUIRED", "Add a pickup address or choose a store location with an address");
   }
 }
 
@@ -121,7 +140,7 @@ export async function createDeliveryOption(
       "You already have a delivery option with that name",
     );
   }
-  await assertPickupLocation(storeId, data.pickupLocationId);
+  await requirePickupAddress(storeId, data.kind, data.pickupLocationId, data.pickupAddressText);
 
   const created = await prisma.$transaction(async (tx) => {
     const row = await tx.deliveryOption.create({
@@ -136,6 +155,8 @@ export async function createDeliveryOption(
         sortOrder: data.sortOrder ?? 0,
         pickupLocationId: data.pickupLocationId ?? null,
         pickupAddressText: data.pickupAddressText ?? null,
+        pickupInstructions: data.pickupInstructions ?? null,
+        pickupHours: data.pickupHours ?? null,
       },
       include: optionInclude,
     });
@@ -162,7 +183,13 @@ export async function updateDeliveryOption(
 
   const existing = await prisma.deliveryOption.findFirst({
     where: { id: optionId, storeId },
-    select: { id: true, kind: true, provider: true },
+    select: {
+      id: true,
+      kind: true,
+      provider: true,
+      pickupLocationId: true,
+      pickupAddressText: true,
+    },
   });
   if (existing === null) {
     throw new AppError(404, "NOT_FOUND", "Delivery option not found");
@@ -183,7 +210,10 @@ export async function updateDeliveryOption(
       );
     }
   }
-  await assertPickupLocation(storeId, data.pickupLocationId);
+  const nextKind = data.kind ?? existing.kind;
+  const nextPickupLocationId = data.pickupLocationId !== undefined ? data.pickupLocationId : existing.pickupLocationId;
+  const nextPickupAddressText = data.pickupAddressText !== undefined ? data.pickupAddressText : existing.pickupAddressText;
+  await requirePickupAddress(storeId, nextKind, nextPickupLocationId, nextPickupAddressText);
 
   const updated = await prisma.$transaction(async (tx) => {
     const row = await tx.deliveryOption.update({
@@ -201,6 +231,8 @@ export async function updateDeliveryOption(
         ...(data.pickupAddressText !== undefined
           ? { pickupAddressText: data.pickupAddressText }
           : {}),
+        ...(data.pickupInstructions !== undefined ? { pickupInstructions: data.pickupInstructions } : {}),
+        ...(data.pickupHours !== undefined ? { pickupHours: data.pickupHours } : {}),
       },
       include: optionInclude,
     });

@@ -151,6 +151,9 @@ export async function getPublicStorefront(
         provider: $Enums.DeliveryProvider | "SHIPBUBBLE";
         description: string | null;
         baseFee: string;
+        pickupAddress: string | null;
+        pickupInstructions: string | null;
+        pickupHours: string | null;
       }[];
     }
 > {
@@ -210,6 +213,10 @@ export async function getPublicStorefront(
         provider: true,
         description: true,
         baseFee: true,
+        pickupAddressText: true,
+        pickupInstructions: true,
+        pickupHours: true,
+        pickupLocation: { select: { address: true } },
       },
     }),
   ]);
@@ -231,6 +238,11 @@ export async function getPublicStorefront(
         provider: option.provider,
         description: option.description,
         baseFee: option.baseFee.toFixed(2),
+        pickupAddress: option.kind === "PICKUP"
+          ? option.pickupAddressText ?? option.pickupLocation?.address ?? null
+          : null,
+        pickupInstructions: option.kind === "PICKUP" ? option.pickupInstructions : null,
+        pickupHours: option.kind === "PICKUP" ? option.pickupHours : null,
       })),
       ...(shipbubbleClient.canQuote() && store.defaultBranch?.address
         ? [{
@@ -240,6 +252,9 @@ export async function getPublicStorefront(
             provider: "SHIPBUBBLE" as const,
             description: "Choose a courier and see its live price at checkout",
             baseFee: "0.00",
+            pickupAddress: null,
+            pickupInstructions: null,
+            pickupHours: null,
           }]
         : []),
     ],

@@ -1267,6 +1267,11 @@ model Order {
   deliveryState        String?         @db.VarChar(120)
   deliveryPhone        String?         @db.VarChar(30)
   deliveryInstructions String?         @db.VarChar(500)
+  // Pickup details are frozen at checkout independently of delivery
+  // address fields, so merchant edits do not rewrite placed orders.
+  pickupAddress         String?         @db.VarChar(500)
+  pickupInstructions    String?         @db.VarChar(1000)
+  pickupHours           String?         @db.VarChar(200)
   deliveryProvider     String?         @db.VarChar(40)
   shipbubblePackageSize String?        @db.VarChar(100)
   shipbubbleCourierId  String?         @db.VarChar(100)
@@ -1328,6 +1333,8 @@ model MarketplacePayment {
   txReference           String                   @unique @db.VarChar(128)
   providerTransactionId String?                  @unique @db.VarChar(128)
   amountMinor           BigInt
+  // Shipping fee is excluded from the Brikoh commission base.
+  commissionableAmountMinor BigInt
   commissionBasisPoints Int
   commissionMinor       BigInt
   providerFeeMinor      BigInt?
@@ -1988,6 +1995,8 @@ model DeliveryOption {
   pickupLocationId  String?      @db.Uuid
   pickupLocation    Location?    @relation(fields: [pickupLocationId], references: [id], onDelete: SetNull)
   pickupAddressText String?      @db.VarChar(500)
+  pickupInstructions String?     @db.VarChar(1000)
+  pickupHours        String?     @db.VarChar(200)
   createdAt         DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
 

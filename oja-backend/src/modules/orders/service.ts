@@ -88,6 +88,9 @@ export interface CheckoutResult {
       fee: string;
       provider: "manual" | "shipbubble";
       courierName: string | null;
+      pickupAddress: string | null;
+      pickupInstructions: string | null;
+      pickupHours: string | null;
     } | null;
   };
   payment: {
@@ -121,6 +124,9 @@ function checkoutReplayResult(attempt: NonNullable<Awaited<ReturnType<typeof get
               fee: order.deliveryFee.toString(),
               provider: order.deliveryProvider === "shipbubble" ? "shipbubble" : "manual",
               courierName: order.courierName,
+              pickupAddress: order.pickupAddress,
+              pickupInstructions: order.pickupInstructions,
+              pickupHours: order.pickupHours,
             }
           : null,
     },
@@ -490,6 +496,9 @@ export async function initiateCheckout(
     deliveryState: string | null;
     deliveryPhone: string | null;
     deliveryInstructions: string | null;
+    pickupAddress: string | null;
+    pickupInstructions: string | null;
+    pickupHours: string | null;
     deliveryProvider: string;
     courierName?: string;
     shipbubbleCourierId?: string;
@@ -517,10 +526,24 @@ export async function initiateCheckout(
           provider: "SHIPBUBBLE" as const,
           name: "Shipbubble delivery",
           baseFee: new Prisma.Decimal(0),
+          pickupAddressText: null,
+          pickupInstructions: null,
+          pickupHours: null,
+          pickupLocation: null,
         }
       : await prisma.deliveryOption.findFirst({
           where: { id: data.deliveryOptionId, storeId, isActive: true, provider: "MANUAL" },
-          select: { id: true, kind: true, provider: true, name: true, baseFee: true },
+          select: {
+            id: true,
+            kind: true,
+            provider: true,
+            name: true,
+            baseFee: true,
+            pickupAddressText: true,
+            pickupInstructions: true,
+            pickupHours: true,
+            pickupLocation: { select: { address: true } },
+          },
         });
     if (option === null) {
       throw new AppError(
@@ -529,8 +552,8 @@ export async function initiateCheckout(
         "That delivery option is not available — please refresh and try again",
       );
     }
-    // A DELIVERY option needs the customer's own address; a PICKUP option
-    // collects nothing (the pickup location lives on the option itself).
+    // A DELIVERY option needs the customer's own address; pickup details
+    // come from the merchant option and are frozen onto this order.
     let address: string | null = null;
     let city: string | null = null;
     let state: string | null = null;
@@ -597,6 +620,11 @@ export async function initiateCheckout(
       deliveryState: state,
       deliveryPhone: phone,
       deliveryInstructions: instructions,
+      pickupAddress: option.kind === "PICKUP"
+        ? option.pickupAddressText ?? option.pickupLocation?.address ?? null
+        : null,
+      pickupInstructions: option.kind === "PICKUP" ? option.pickupInstructions : null,
+      pickupHours: option.kind === "PICKUP" ? option.pickupHours : null,
       deliveryProvider: option.provider === "SHIPBUBBLE" ? "shipbubble" : "manual",
       ...(selectedShipbubbleRate === null ? {} : { shipbubblePackageSize: selectedShipbubbleRate.packageSize }),
       ...(selectedShipbubbleRate === null ? {} : { courierName: selectedShipbubbleRate.courierName }),
@@ -620,6 +648,9 @@ export async function initiateCheckout(
           fee: deliveryFee.toFixed(2),
           provider: deliverySnapshot.deliveryProvider as "manual" | "shipbubble",
           courierName: selectedShipbubbleRate?.courierName ?? null,
+          pickupAddress: deliverySnapshot.pickupAddress,
+          pickupInstructions: deliverySnapshot.pickupInstructions,
+          pickupHours: deliverySnapshot.pickupHours,
         };
 
   const paymentReference = generatePaymentReference();
@@ -680,6 +711,7 @@ export async function initiateCheckout(
         requestHash: requestHash!,
         txReference: paymentReference,
         amount: total.toFixed(2),
+        commissionableAmount: lineTotal.sub(discountAmount).toFixed(2),
       });
     }
     if (isCoupon) {
@@ -810,6 +842,9 @@ export interface OrderSummary {
     state: string | null;
     phone: string | null;
     instructions: string | null;
+    pickupAddress: string | null;
+    pickupInstructions: string | null;
+    pickupHours: string | null;
     fee: string;
   } | null;
   fulfillment: {
@@ -848,6 +883,9 @@ function deliverySnapshotOf(row: {
   deliveryState: string | null;
   deliveryPhone: string | null;
   deliveryInstructions: string | null;
+  pickupAddress: string | null;
+  pickupInstructions: string | null;
+  pickupHours: string | null;
   deliveryFee: { toFixed: (n: number) => string };
 }): OrderSummary["delivery"] {
   if (row.deliveryKind === null || row.deliveryOptionName === null) return null;
@@ -859,6 +897,9 @@ function deliverySnapshotOf(row: {
     state: row.deliveryState,
     phone: row.deliveryPhone,
     instructions: row.deliveryInstructions,
+    pickupAddress: row.pickupAddress,
+    pickupInstructions: row.pickupInstructions,
+    pickupHours: row.pickupHours,
     fee: row.deliveryFee.toFixed(2),
   };
 }
@@ -917,6 +958,9 @@ export async function listOrders(storeId: string, params: ListOrdersParams): Pro
       deliveryState: true,
       deliveryPhone: true,
       deliveryInstructions: true,
+      pickupAddress: true,
+      pickupInstructions: true,
+      pickupHours: true,
       deliveryFee: true,
       createdAt: true,
       customer: { select: { id: true, name: true, phone: true, email: true } },
@@ -1018,6 +1062,9 @@ export async function getOrderDetail(storeId: string, orderId: string): Promise<
       deliveryState: true,
       deliveryPhone: true,
       deliveryInstructions: true,
+      pickupAddress: true,
+      pickupInstructions: true,
+      pickupHours: true,
       deliveryFee: true,
       createdAt: true,
       customer: { select: { id: true, name: true, phone: true, email: true } },
@@ -1153,6 +1200,9 @@ export interface PublicOrderView {
     state: string | null;
     phone: string | null;
     instructions: string | null;
+    pickupAddress: string | null;
+    pickupInstructions: string | null;
+    pickupHours: string | null;
     fee: string;
   } | null;
 }
@@ -1184,6 +1234,9 @@ export async function getPublicOrder(orderId: string): Promise<PublicOrderView> 
       deliveryState: true,
       deliveryPhone: true,
       deliveryInstructions: true,
+      pickupAddress: true,
+      pickupInstructions: true,
+      pickupHours: true,
       deliveryFee: true,
     },
   });
@@ -1221,6 +1274,9 @@ export async function getPublicOrder(orderId: string): Promise<PublicOrderView> 
             state: order.deliveryState,
             phone: order.deliveryPhone,
             instructions: order.deliveryInstructions,
+            pickupAddress: order.pickupAddress,
+            pickupInstructions: order.pickupInstructions,
+            pickupHours: order.pickupHours,
             fee: order.deliveryFee.toFixed(2),
           }
         : null,

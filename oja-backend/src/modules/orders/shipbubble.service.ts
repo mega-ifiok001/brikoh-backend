@@ -26,6 +26,19 @@ function toFiniteNumber(value: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
+function buildPickupAddress(branchAddress: string, storeLocation: string): string {
+  const cleanAddress = branchAddress.trim().replace(/[\s,;]+$/, "");
+  const cleanLocation = storeLocation.trim().replace(/^[,;\s]+|[,;\s]+$/g, "");
+  const parts = [cleanAddress];
+  if (cleanLocation !== "" && !cleanAddress.toLowerCase().includes(cleanLocation.toLowerCase())) {
+    parts.push(cleanLocation);
+  }
+  if (!parts.join(", ").toLowerCase().match(/\bnigeria\b/)) {
+    parts.push("Nigeria");
+  }
+  return parts.join(", ");
+}
+
 async function validatedAddressCode(
   storeId: string,
   addressRole: "merchant_pickup" | "customer_delivery",
@@ -44,6 +57,15 @@ async function validatedAddressCode(
     validated = await shipbubbleClient.validateAddress(contact);
   } catch (error) {
     if (error instanceof ShipbubbleApiError) {
+      console.error("[shipping] Shipbubble address validation failed", {
+        addressRole,
+        httpStatus: error.statusCode,
+      });
+      // These responses indicate provider access, endpoint, throttling, or
+      // availability trouble, not necessarily a bad street address.
+      if ([401, 403, 404, 429].includes(error.statusCode) || error.statusCode >= 500) {
+        throw new AppError(502, "SHIPBUBBLE_ADDRESS_VALIDATION_UNAVAILABLE", "Shipbubble address validation is temporarily unavailable; try again later");
+      }
       if (addressRole === "merchant_pickup") {
         throw new AppError(422, "SHIPBUBBLE_PICKUP_ADDRESS_INVALID", "Shipbubble could not validate the merchant's pickup address. The merchant should update the store's main branch address.");
       }
@@ -95,14 +117,11 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   const senderName = [account?.firstName, account?.lastName].filter(Boolean).join(" ") || store.name;
   if (!account?.email) throw new AppError(409, "STORE_CONTACT_REQUIRED", "The store owner needs a verified email address for delivery bookings");
   const branchAddress = store.defaultBranch.address.trim();
-  const locationSuffix = branchAddress.toLowerCase().includes(store.location.trim().toLowerCase())
-    ? ""
-    : `, ${store.location.trim()}`;
   const senderCode = await validatedAddressCode(storeId, "merchant_pickup", {
     name: senderName,
     email: account.email,
     phone: store.businessPhone,
-    address: `${branchAddress}${locationSuffix}, Nigeria`,
+    address: buildPickupAddress(branchAddress, store.location),
   });
 
   const quantities = aggregateCartItems(input.items);

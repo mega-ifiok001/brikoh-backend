@@ -36,6 +36,9 @@ export interface FlutterwaveSubaccountInput {
   accountNumber: string;
   businessName: string;
   businessMobile: string;
+  businessEmail?: string;
+  businessContact?: string;
+  businessContactMobile?: string;
 }
 
 export interface FlutterwaveSubaccount {
@@ -184,6 +187,9 @@ export function createFlutterwaveProvider(options: FlutterwaveOptions) {
           account_number: input.accountNumber,
           business_name: input.businessName,
           business_mobile: input.businessMobile,
+          ...(input.businessEmail ? { business_email: input.businessEmail } : {}),
+          ...(input.businessContact ? { business_contact: input.businessContact } : {}),
+          ...(input.businessContactMobile ? { business_contact_mobile: input.businessContactMobile } : {}),
           country: "NG",
           split_type: "percentage",
           split_value: 0.95,

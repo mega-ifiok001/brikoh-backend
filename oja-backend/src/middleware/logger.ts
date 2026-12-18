@@ -10,14 +10,20 @@ import type { NextFunction, Request, Response } from "express";
  */
 export function requestLogger(req: Request, res: Response, next: NextFunction): void {
   const startedAt = Date.now();
+  // Shipbubble currently authenticates callbacks with a high-entropy secret
+  // path segment. Never write that bearer credential to application logs.
+  const logPath = req.originalUrl.replace(
+    /(\/api\/webhooks\/shipbubble\/)[^/?]+/g,
+    "$1[redacted]",
+  );
   req.log = {
     error: (message: string, meta?: unknown) => {
-      console.error(`[http] ${req.method} ${req.originalUrl} — ${message}`, meta ?? "");
+      console.error(`[http] ${req.method} ${logPath} — ${message}`, meta ?? "");
     },
   };
   res.on("finish", () => {
     const durationMs = Date.now() - startedAt;
-    console.log(`[http] ${res.statusCode} ${req.method} ${req.originalUrl} — ${durationMs}ms`);
+    console.log(`[http] ${res.statusCode} ${req.method} ${logPath} — ${durationMs}ms`);
   });
   next();
 }

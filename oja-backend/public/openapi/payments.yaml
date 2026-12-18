@@ -19,7 +19,375 @@ tags:
   - name: Invoices and credit
   - name: Subscription billing
   - name: Payment webhooks
+  - name: Delivery management
 paths:
+  /api/dashboard/branches:
+    get:
+      tags: [Delivery management]
+      summary: List store branches and identify the default pickup branch
+      description: Requires locations.manage. Shipbubble uses the default branch address as its pickup origin.
+      operationId: listBranchesForDelivery
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Branches with isDefault flags, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Branch' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Delivery management]
+      summary: Create a branch with a Shipbubble pickup address
+      description: Requires locations.manage. Create a branch, then make it the store default if needed.
+      operationId: createBranchForDelivery
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BranchInput' }
+            example: { name: Main Branch, address: '12 Example Street, Ikeja, Lagos, Nigeria' }
+      responses:
+        '201': { description: Branch created, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/dashboard/branches/{branchId}:
+    get:
+      tags: [Delivery management]
+      summary: Get a branch and its default status
+      operationId: getBranchForDelivery
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: branchId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Branch details, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Delivery management]
+      summary: Update a branch address
+      description: Requires locations.manage. Use a full street address that Shipbubble can validate.
+      operationId: updateBranchForDelivery
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: branchId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BranchUpdate' }
+            example: { address: '12 Example Street, Ikeja, Lagos, Nigeria' }
+      responses:
+        '200': { description: Updated branch, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/dashboard/branches/{branchId}/default:
+    put:
+      tags: [Delivery management]
+      summary: Set the Shipbubble pickup origin branch
+      description: Requires locations.manage. No request body is required.
+      operationId: setDefaultBranchForDelivery
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: branchId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Branch marked as the store default, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/dashboard/products/shipping-options:
+    get:
+      tags: [Delivery management]
+      summary: Get Shipbubble product categories and package sizes
+      description: Requires products.manage and a configured Shipbubble API key. Use these provider IDs when creating or updating products.
+      operationId: getShipbubbleProductOptions
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Current Shipbubble catalog, content: { application/json: { schema: { $ref: '#/components/schemas/ShipbubbleProductOptions' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+  /api/dashboard/products:
+    post:
+      tags: [Delivery management]
+      summary: Create a product with Shipbubble package details
+      description: Requires products.manage. Use category and package IDs from GET /api/dashboard/products/shipping-options. The product needs available stock and must be published before public checkout.
+      operationId: createShipbubbleReadyProduct
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShipbubbleReadyProductInput' }
+            example: { name: Cotton Shirt, price: '12000.00', initialStock: 10, shippingWeightKg: 0.5, shipbubbleCategoryId: 1, shipbubbleBoxSizeId: 1 }
+      responses:
+        '201': { description: Product created, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+  /api/dashboard/products/{productId}:
+    patch:
+      tags: [Delivery management]
+      summary: Set Shipbubble package details on a product
+      description: Requires products.manage. Set category and package size IDs from the shipping-options catalog together. Weight is in kilograms and must fit the selected package.
+      operationId: updateProductShippingDetails
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: productId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductShippingDetailsUpdate' }
+            example: { shippingWeightKg: 0.5, shipbubbleCategoryId: 1, shipbubbleBoxSizeId: 1 }
+      responses:
+        '200': { description: Product updated, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+  /api/dashboard/products/{productId}/publish:
+    post:
+      tags: [Delivery management]
+      summary: Publish a product for storefront checkout
+      description: Requires products.manage. The product must have valid required product fields and at least one available unit before it can be purchased.
+      operationId: publishShipbubbleProduct
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: productId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Published product, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/public/storefront/{subdomain}:
+    get:
+      tags: [Delivery management]
+      summary: Read a public store and its delivery options
+      description: Public route. Use the store subdomain returned by GET /api/dashboard/me. The response includes active delivery and pickup choices.
+      operationId: getPublicStorefrontForDelivery
+      parameters:
+        - { name: subdomain, in: path, required: true, schema: { type: string, example: ada-market } }
+      responses:
+        '200': { description: Storefront configuration including delivery options, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/public/storefront/{subdomain}/products:
+    get:
+      tags: [Delivery management]
+      summary: List public products and find product IDs for rate requests
+      description: Public route. Product IDs returned here are used in the Shipbubble rates request and checkout.
+      operationId: listPublicProductsForDelivery
+      parameters:
+        - { name: subdomain, in: path, required: true, schema: { type: string, example: ada-market } }
+      responses:
+        '200': { description: Public product list, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/dashboard/settings/delivery-options:
+    get:
+      tags: [Delivery management]
+      summary: List this store's manual delivery and pickup options
+      description: Owner-only. Pickup options include their public pickup address, collection instructions and hours.
+      operationId: listDeliveryOptions
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: Delivery options in storefront display order
+          content:
+            application/json:
+              schema: { type: object, required: [deliveryOptions], properties: { deliveryOptions: { type: array, items: { $ref: '#/components/schemas/DeliveryOption' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Delivery management]
+      summary: Create a manual delivery or pickup option
+      description: Owner-only. PICKUP requires a pickupAddressText or an in-store pickupLocationId with an address. Fees are flat in this version.
+      operationId: createDeliveryOption
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliveryOptionInput' }
+            example: { name: Store pickup, kind: PICKUP, baseFee: '0.00', pickupAddressText: '12 Example Road, Ikeja, Lagos', pickupInstructions: 'Ask for your order at the counter.', pickupHours: 'Mon–Sat, 9:00–18:00 WAT' }
+      responses:
+        '201': { description: Delivery option created, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryOption' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/dashboard/settings/delivery-options/{optionId}:
+    put:
+      tags: [Delivery management]
+      summary: Update a manual delivery or pickup option
+      operationId: updateDeliveryOption
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: optionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliveryOptionUpdate' }
+      responses:
+        '200': { description: Updated delivery option, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryOption' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Delivery management]
+      summary: Delete a manual delivery or pickup option
+      operationId: deleteDeliveryOption
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: optionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Delivery option deleted; existing orders retain their frozen delivery details }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/public/checkout/{subdomain}/shipping-rates:
+    post:
+      tags: [Delivery management]
+      summary: Request live Shipbubble courier rates
+      description: Public and rate-limited. Requires supported pickup/destination coverage and package weights and details. Quote is bound to the cart and destination and expires after 15 minutes. Use a manual option or pickup if no Shipbubble rate is available.
+      operationId: getShipbubbleShippingRates
+      parameters:
+        - { name: subdomain, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShipbubbleRatesRequest' }
+            example:
+              customer: { name: Test Buyer, email: buyer@example.com, phone: '+2348012345678' }
+              items: [{ productId: '4b52e9be-daa9-47ec-8c9e-0836211712cc', quantity: 1 }]
+              deliveryOptionId: shipbubble
+              deliveryAddress: '10 Example Street'
+              deliveryCity: Ikeja
+              deliveryState: Lagos
+              deliveryPhone: '+2348012345678'
+      responses:
+        '200':
+          description: Current courier rates and quote reference
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShipbubbleRatesResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: Address is invalid or no courier rates are available }
+        '502': { $ref: '#/components/responses/ProviderError' }
+  /api/dashboard/orders/{orderId}:
+    get:
+      tags: [Storefront and POS checkout]
+      summary: Get one order, including payment and fulfillment status
+      description: Requires orders.manage and a merchant bearer token. Use the orderId returned by checkout. The order status becomes PAID after Flutterwave webhook authentication and server-side transaction verification succeed.
+      operationId: getDashboardOrder
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string, format: uuid }, example: 01a27ad7-4432-71e8-907e-82db37028548 }
+      responses:
+        '200':
+          description: Order details and current payment status
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+              example:
+                order: { id: 01a27ad7-4432-71e8-907e-82db37028548, orderNumber: BRI-2026-000123, status: PAID, paymentMethod: CARD, total: '29000.00' }
+                lineItems: []
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/dashboard/orders/{orderId}/fulfillment:
+    get:
+      tags: [Delivery management]
+      summary: Get fulfillment state and status history
+      operationId: getOrderFulfillment
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Fulfillment and event history, content: { application/json: { schema: { $ref: '#/components/schemas/FulfillmentView' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Delivery management]
+      summary: Update manual delivery or pickup status
+      description: Requires orders.manage and a paid order. Status transitions are validated; provider-controlled Shipbubble fields cannot be set manually. Supply an Idempotency-Key to safely retry a status update.
+      operationId: updateOrderFulfillment
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 8, maxLength: 200 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FulfillmentUpdate' }
+            example: { status: PREPARING, note: 'Items packed for dispatch' }
+      responses:
+        '200': { description: Updated fulfillment projection, content: { application/json: { schema: { $ref: '#/components/schemas/FulfillmentView' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/dashboard/orders/{orderId}/shipbubble/book:
+    post:
+      tags: [Delivery management]
+      summary: Book the selected Shipbubble courier
+      description: Requires orders.manage, a paid order in PREPARING, and the courier selected from a current quote. Booking attempts are persisted; ambiguous outcomes require reconciliation before retry.
+      operationId: bookShipbubbleShipment
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Booking state, courier and tracking details, content: { application/json: { schema: { $ref: '#/components/schemas/ShipbubbleBooking' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+  /api/dashboard/orders/{orderId}/shipbubble/cancel:
+    post:
+      tags: [Delivery management]
+      summary: Cancel an undispatched Shipbubble shipment
+      description: Cancellation is allowed only for a paid order that is READY_FOR_DISPATCH. This endpoint does not issue a customer refund.
+      operationId: cancelShipbubbleShipment
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Cancellation result, content: { application/json: { schema: { type: object, required: [cancelled, refundIssued], properties: { cancelled: { type: boolean }, refundIssued: { type: boolean } } }, example: { cancelled: true, refundIssued: false } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/webhooks/shipbubble/{webhookSecret}:
+    post:
+      tags: [Delivery management]
+      summary: Receive Shipbubble shipment status updates
+      description: Shipbubble posts shipment updates to this secret path. Repeated updates are deduplicated and status history is retained. Configure the endpoint using SHIPBUBBLE_WEBHOOK_SECRET; use HTTPS and keep the URL secret.
+      operationId: receiveShipbubbleWebhook
+      parameters:
+        - { name: webhookSecret, in: path, required: true, schema: { type: string, minLength: 32 }, description: Configured high-entropy webhook secret; never publish it in client code. }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShipbubbleWebhook' }
+      responses:
+        '200': { description: Webhook accepted or duplicate, content: { application/json: { schema: { type: object, required: [accepted, duplicate], properties: { accepted: { type: boolean, const: true }, duplicate: { type: boolean } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { description: Invalid webhook secret }
+        '404': { description: Shipment is not registered }
   /api/dashboard/payments/merchant-account:
     get:
       tags: [Merchant settlement account]
@@ -89,7 +457,7 @@ paths:
     post:
       tags: [Storefront and POS checkout]
       summary: Create a storefront order and initialize payment
-      description: Public. Product prices, discount, delivery fee and total are calculated server-side. Flutterwave is the default and requires an Idempotency-Key UUID plus an active merchant subaccount. Brikoh takes 5% commission and absorbs processing fees. bank_transfer remains an optional manual method.
+      description: Public. Product prices, discount, delivery fee and total are calculated server-side. Flutterwave is the default and requires an Idempotency-Key UUID plus an active merchant subaccount. Brikoh takes 5% of the discounted product subtotal, excluding delivery fees, and absorbs processing fees. bank_transfer remains an optional manual method.
       operationId: createStorefrontCheckout
       parameters:
         - { name: subdomain, in: path, required: true, schema: { type: string, example: ada-market } }
@@ -118,6 +486,20 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '502': { $ref: '#/components/responses/ProviderError' }
   /api/dashboard/orders:
+    get:
+      tags: [Storefront and POS checkout]
+      summary: List this store's orders
+      description: Requires orders.manage and a merchant bearer token. Supports status and pagination filters.
+      operationId: listDashboardOrders
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, AWAITING_PAYMENT, PAID, SHIPPED, CANCELLED, REFUNDED, FAILED] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: cursor, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Paginated order list, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Storefront and POS checkout]
       summary: Record a POS sale
@@ -500,6 +882,191 @@ components:
       bearerFormat: JWT
       description: Merchant access token; tenant identity and permissions are checked on dashboard routes.
   schemas:
+    BranchInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        address: { type: [string, 'null'], maxLength: 500, description: Full pickup street address used as Shipbubble origin when this branch is default. }
+    BranchUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        address: { type: [string, 'null'], maxLength: 500 }
+    Branch:
+      type: object
+      required: [id, storeId, name, address, isDefault, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        storeId: { type: string, format: uuid }
+        name: { type: string }
+        address: { type: [string, 'null'] }
+        isDefault: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ShipbubbleProductOptions:
+      type: object
+      required: [categories, packageSizes]
+      properties:
+        categories:
+          type: array
+          items: { type: object, required: [id, name], properties: { id: { type: integer }, name: { type: string } } }
+        packageSizes:
+          type: array
+          items:
+            type: object
+            required: [id, providerId, name, lengthCm, widthCm, heightCm, maxWeightKg]
+            properties:
+              id: { type: integer }
+              providerId: { type: integer }
+              name: { type: string }
+              lengthCm: { type: number }
+              widthCm: { type: number }
+              heightCm: { type: number }
+              maxWeightKg: { type: number }
+    ShipbubbleReadyProductInput:
+      type: object
+      additionalProperties: false
+      required: [name, price, initialStock, shippingWeightKg, shipbubbleCategoryId, shipbubbleBoxSizeId]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        price: { oneOf: [{ type: number, exclusiveMinimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,2})?$' }] }
+        initialStock: { type: integer, minimum: 1, maximum: 1000000, description: For variant-less products. }
+        shippingWeightKg: { oneOf: [{ type: number, exclusiveMinimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,3})?$' }] }
+        shipbubbleCategoryId: { type: integer, minimum: 1 }
+        shipbubbleBoxSizeId: { type: integer, minimum: 1 }
+    ProductShippingDetailsUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Set shipbubbleCategoryId and shipbubbleBoxSizeId together, or set both to null to disable Shipbubble shipping for this product.
+      properties:
+        shippingWeightKg: { oneOf: [{ type: number, exclusiveMinimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,3})?$' }, { type: 'null' }], description: Product weight in kilograms; cannot exceed the selected package's maximum weight. }
+        shipbubbleCategoryId: { type: [integer, 'null'], minimum: 1 }
+        shipbubbleBoxSizeId: { type: [integer, 'null'], minimum: 1 }
+    DeliveryOptionInput:
+      type: object
+      additionalProperties: false
+      required: [name, kind]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        kind: { type: string, enum: [PICKUP, DELIVERY] }
+        provider: { type: string, enum: [MANUAL] }
+        description: { type: [string, 'null'], maxLength: 500 }
+        baseFee: { type: string, pattern: '^\d+(\.\d{1,2})?$' }
+        isActive: { type: boolean }
+        sortOrder: { type: integer, minimum: 0 }
+        pickupLocationId: { type: [string, 'null'], format: uuid }
+        pickupAddressText: { type: [string, 'null'], maxLength: 500 }
+        pickupInstructions: { type: [string, 'null'], maxLength: 1000 }
+        pickupHours: { type: [string, 'null'], maxLength: 200 }
+    DeliveryOptionUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        kind: { type: string, enum: [PICKUP, DELIVERY] }
+        description: { type: [string, 'null'], maxLength: 500 }
+        baseFee: { type: string, pattern: '^\d+(\.\d{1,2})?$' }
+        isActive: { type: boolean }
+        sortOrder: { type: integer, minimum: 0 }
+        pickupLocationId: { type: [string, 'null'], format: uuid }
+        pickupAddressText: { type: [string, 'null'], maxLength: 500 }
+        pickupInstructions: { type: [string, 'null'], maxLength: 1000 }
+        pickupHours: { type: [string, 'null'], maxLength: 200 }
+    DeliveryOption:
+      allOf:
+        - { $ref: '#/components/schemas/DeliveryOptionInput' }
+        - type: object
+          required: [id, baseFee, isActive, pickupLocation, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            baseFee: { type: string }
+            isActive: { type: boolean }
+            pickupLocation: { oneOf: [{ type: object, required: [id, name, address], properties: { id: { type: string, format: uuid }, name: { type: string }, address: { type: [string, 'null'] } } }, { type: 'null' }] }
+            pickupInstructions: { type: [string, 'null'], maxLength: 1000 }
+            pickupHours: { type: [string, 'null'], maxLength: 200 }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    ShipbubbleRatesRequest:
+      type: object
+      additionalProperties: false
+      required: [customer, items, deliveryOptionId, deliveryAddress, deliveryCity, deliveryState, deliveryPhone]
+      properties:
+        customer: { type: object, required: [name, email], properties: { name: { type: string }, email: { type: string, format: email }, phone: { type: string } } }
+        items: { type: array, minItems: 1, maxItems: 50, items: { type: object, required: [productId, quantity], properties: { productId: { type: string }, variantId: { type: string }, quantity: { type: integer, minimum: 1, maximum: 9999 } } } }
+        deliveryOptionId: { type: string, enum: [shipbubble] }
+        deliveryAddress: { type: string, minLength: 1, maxLength: 500 }
+        deliveryCity: { type: string, minLength: 1, maxLength: 120 }
+        deliveryState: { type: string, minLength: 1, maxLength: 120 }
+        deliveryPhone: { type: string, minLength: 1, maxLength: 30 }
+        deliveryInstructions: { type: string, maxLength: 500 }
+    ShipbubbleRatesResponse:
+      type: object
+      required: [quoteId, expiresAt, packageSize, estimatedWeightKg, options]
+      properties:
+        quoteId: { type: string, format: uuid }
+        expiresAt: { type: string, format: date-time }
+        packageSize: { type: string }
+        estimatedWeightKg: { type: number }
+        options:
+          type: array
+          items:
+            type: object
+            required: [courierId, serviceCode, name, fee, providerFee, currency]
+            properties:
+              courierId: { type: string }
+              serviceCode: { type: string }
+              name: { type: string }
+              fee: { type: string, description: Customer-facing delivery amount in NGN }
+              providerFee: { type: string, description: Provider-reported shipping amount }
+              currency: { type: string }
+              serviceType: { type: [string, 'null'] }
+              deliveryEta: { type: [string, 'null'] }
+              deliveryEtaTime: { type: [string, 'null'] }
+              trackingLevel: { type: [number, 'null'] }
+              imageUrl: { type: [string, 'null'] }
+    FulfillmentUpdate:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [ORDER_RECEIVED, CONFIRMED, PREPARING, READY_FOR_DISPATCH, DISPATCHED, DELIVERED, DELIVERY_FAILED, READY_FOR_PICKUP, COLLECTED, CANCELLED] }
+        courierName: { type: [string, 'null'], maxLength: 200 }
+        courierPhone: { type: [string, 'null'], maxLength: 30 }
+        shipmentReference: { type: [string, 'null'], maxLength: 200 }
+        trackingUrl: { type: [string, 'null'], format: uri }
+        note: { type: [string, 'null'], maxLength: 500 }
+    FulfillmentView:
+      type: object
+      required: [status, provider, packageSize, courierName, courierPhone, shipmentReference, trackingUrl, events]
+      properties:
+        status: { type: string, enum: [ORDER_RECEIVED, CONFIRMED, PREPARING, READY_FOR_DISPATCH, DISPATCHED, DELIVERED, DELIVERY_FAILED, READY_FOR_PICKUP, COLLECTED, CANCELLED] }
+        provider: { type: [string, 'null'] }
+        packageSize: { type: [string, 'null'] }
+        courierName: { type: [string, 'null'] }
+        courierPhone: { type: [string, 'null'] }
+        shipmentReference: { type: [string, 'null'] }
+        trackingUrl: { type: [string, 'null'], format: uri }
+        events: { type: array, items: { type: object, additionalProperties: true } }
+    ShipbubbleBooking:
+      type: object
+      description: Booking projection returned by Shipbubble booking; provider and shipment identifiers are not customer-entered.
+      additionalProperties: true
+    ShipbubbleWebhook:
+      type: object
+      required: [order_id, status]
+      properties:
+        order_id: { type: string }
+        status: { type: string }
+        date: { type: string }
+        courier: { type: [object, 'null'], properties: { name: { type: string }, phone: { type: string }, tracking_code: { type: string } } }
+        tracking_url: { type: [string, 'null'], format: uri }
+        waybill_document: { type: [string, 'null'], format: uri }
     MerchantPaymentAccountInput:
       type: object
       additionalProperties: false
@@ -553,7 +1120,7 @@ components:
       type: object
       required: [order, payment]
       properties:
-        order: { type: object, required: [id, orderNumber, total, discountAmount, discountId, status], properties: { id: { type: string, format: uuid }, orderNumber: { type: string }, total: { type: string }, discountAmount: { type: string }, discountId: { type: [string, 'null'] }, status: { type: string, enum: [PENDING] } } }
+        order: { type: object, required: [id, orderNumber, total, discountAmount, discountId, status], properties: { id: { type: string, format: uuid }, orderNumber: { type: string }, total: { type: string }, discountAmount: { type: string }, discountId: { type: [string, 'null'] }, status: { type: string, enum: [PENDING] }, delivery: { oneOf: [{ $ref: '#/components/schemas/CheckoutDelivery' }, { type: 'null' }] } } }
         payment: { type: object, required: [provider, reference, redirectUrl], properties: { provider: { type: string, enum: [flutterwave, bank_transfer] }, reference: { type: string }, redirectUrl: { type: string, description: Empty for bank transfer; hosted URL for Flutterwave. }, bankDetails: { type: object, properties: { bankName: { type: string }, accountName: { type: string }, accountNumber: { type: string }, reference: { type: string } } } } }
     PosSaleRequest:
       type: object
@@ -577,7 +1144,19 @@ components:
         paymentProvider: { type: [string, 'null'] }
         paymentReference: { type: [string, 'null'] }
         bankDetails: { type: [object, 'null'], additionalProperties: true }
-        delivery: { type: [object, 'null'], additionalProperties: true }
+        delivery: { oneOf: [{ $ref: '#/components/schemas/CheckoutDelivery' }, { type: 'null' }] }
+    CheckoutDelivery:
+      type: object
+      required: [kind, optionName, fee, provider, courierName, pickupAddress, pickupInstructions, pickupHours]
+      properties:
+        kind: { type: string, enum: [PICKUP, DELIVERY] }
+        optionName: { type: string }
+        fee: { type: string }
+        provider: { type: string, enum: [manual, shipbubble] }
+        courierName: { type: [string, 'null'] }
+        pickupAddress: { type: [string, 'null'] }
+        pickupInstructions: { type: [string, 'null'] }
+        pickupHours: { type: [string, 'null'] }
     WalletOverview:
       type: object
       required: [wallet, recentEntries]

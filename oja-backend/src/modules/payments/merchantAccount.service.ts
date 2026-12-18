@@ -81,7 +81,11 @@ export async function configureMerchantPaymentAccount(storeId: string, input: un
   const prisma = getPrismaClient();
   const store = await prisma.store.findUnique({
     where: { id: storeId },
-    select: { name: true, businessPhone: true },
+    select: {
+      name: true,
+      businessPhone: true,
+      owner: { select: { account: { select: { email: true, firstName: true, lastName: true } } } },
+    },
   });
   if (store === null) throw new AppError(404, "NOT_FOUND", "Store not found");
 
@@ -171,6 +175,11 @@ export async function configureMerchantPaymentAccount(storeId: string, input: un
       accountNumber: data.accountNumber,
       businessName: store.name,
       businessMobile: store.businessPhone,
+      ...(store.owner?.account.email ? { businessEmail: store.owner.account.email } : {}),
+      ...(store.owner?.account.firstName || store.owner?.account.lastName
+        ? { businessContact: [store.owner.account.firstName, store.owner.account.lastName].filter(Boolean).join(" ") }
+        : {}),
+      businessContactMobile: store.businessPhone,
     });
     const active = await prisma.merchantPaymentAccount.update({
       where: { id: setupId },
@@ -184,6 +193,14 @@ export async function configureMerchantPaymentAccount(storeId: string, input: un
     });
     return toView(active);
   } catch (error) {
+    if (error instanceof PaymentProviderError) {
+      console.error("[payments] Flutterwave subaccount creation failed", {
+        httpStatus: error.status,
+        providerCode: error.providerCode ?? null,
+      });
+    } else {
+      console.error("[payments] Flutterwave subaccount creation failed unexpectedly");
+    }
     const isAmbiguous =
       typeof error === "object"
       && error !== null

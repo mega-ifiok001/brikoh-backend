@@ -12,6 +12,8 @@ export interface NewMarketplacePayment {
   requestHash: string;
   txReference: string;
   amount: string;
+  /** Amount eligible for Brikoh commission; excludes delivery fees. */
+  commissionableAmount?: string;
 }
 
 export function assertMarketplaceCheckoutEnabled(): void {
@@ -43,8 +45,12 @@ export async function createMarketplacePaymentAttempt(
   input: NewMarketplacePayment,
 ): Promise<void> {
   const amountMinor = nairaToKobo(input.amount);
+  const commissionableAmountMinor = nairaToKobo(input.commissionableAmount ?? input.amount);
+  if (commissionableAmountMinor > amountMinor) {
+    throw new AppError(400, "INVALID_COMMISSION_BASE", "Commission base cannot exceed the payment amount");
+  }
   const commissionBasisPoints = env.FLUTTERWAVE_MARKETPLACE_COMMISSION_BPS;
-  const commissionMinor = calculateCommissionKobo(amountMinor, commissionBasisPoints);
+  const commissionMinor = calculateCommissionKobo(commissionableAmountMinor, commissionBasisPoints);
   await tx.marketplacePayment.create({
     data: {
       storeId: input.storeId,
@@ -54,6 +60,7 @@ export async function createMarketplacePaymentAttempt(
       requestHash: input.requestHash,
       txReference: input.txReference,
       amountMinor,
+      commissionableAmountMinor,
       commissionBasisPoints,
       commissionMinor,
     },

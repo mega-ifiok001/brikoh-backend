@@ -117,6 +117,8 @@ export const deliveryOptionCreateSchema = z
       .max(500, "pickupAddressText must be at most 500 characters")
       .nullable()
       .optional(),
+    pickupInstructions: z.string().trim().max(1000).nullable().optional(),
+    pickupHours: z.string().trim().max(200).nullable().optional(),
   })
   .strict();
 export type DeliveryOptionCreateInput = z.infer<typeof deliveryOptionCreateSchema>;
