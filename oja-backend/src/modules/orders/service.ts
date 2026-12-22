@@ -2,13 +2,11 @@ import { createHash } from "node:crypto";
 import type { $Enums } from "../../../generated/prisma/client.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { AppError } from "../../lib/AppError.js";
-import type {
-  CheckoutInitiationInput,
-  ProviderFactory,
-} from "../../lib/paymentProvider.js";
+import type { CheckoutInitiationInput, ProviderFactory } from "../../lib/paymentProvider.js";
 import { createPaystackProvider } from "../../lib/providers/paystack.js";
 import { getPrismaClient } from "../../lib/prisma.js";
 import { env } from "../../config/env.js";
+import { calculateCommissionKobo, koboToNaira, nairaToKobo } from "../../lib/money.js";
 import {
   assertMarketplaceCheckoutEnabled,
   createMarketplacePaymentAttempt,
@@ -35,7 +33,10 @@ import {
   type CheckoutInput,
   type ListOrdersParams,
 } from "./schemas.js";
-import { verifyShipbubbleCheckoutQuote, type SelectedShipbubbleRate } from "./shipbubble.service.js";
+import {
+  verifyShipbubbleCheckoutQuote,
+  type SelectedShipbubbleRate,
+} from "./shipbubble.service.js";
 import { shipbubbleClient } from "../../lib/providers/shipbubble.js";
 
 /**
@@ -79,6 +80,8 @@ export interface CheckoutResult {
     id: string;
     orderNumber: string;
     total: string;
+    brikohFee: string;
+    brikohFeePayer: "MERCHANT" | "CUSTOMER" | null;
     discountAmount: string;
     discountId: string | null;
     status: $Enums.OrderStatus;
@@ -106,13 +109,17 @@ export interface CheckoutResult {
   };
 }
 
-function checkoutReplayResult(attempt: NonNullable<Awaited<ReturnType<typeof getMarketplacePaymentForReplay>>>): CheckoutResult {
+function checkoutReplayResult(
+  attempt: NonNullable<Awaited<ReturnType<typeof getMarketplacePaymentForReplay>>>,
+): CheckoutResult {
   const order = attempt.order;
   return {
     order: {
       id: order.id,
       orderNumber: order.orderNumber,
       total: order.total.toString(),
+      brikohFee: order.brikohFee.toString(),
+      brikohFeePayer: order.brikohFeePayer,
       discountAmount: order.discountAmount.toString(),
       discountId: order.discountId,
       status: order.status,
@@ -139,8 +146,12 @@ function checkoutReplayResult(attempt: NonNullable<Awaited<ReturnType<typeof get
 }
 
 function isUniqueConstraintError(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error
-    && (error as { code?: unknown }).code === "P2002";
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  );
 }
 
 /** Builds a provider from stored (decrypted) credentials. (Shared contract in lib/paymentProvider.ts.) */
@@ -353,24 +364,49 @@ export async function initiateCheckout(
   let requestHash: string | null = null;
   let subaccountId: string | null = null;
   if (paymentMethod === "flutterwave") {
-    if (idempotencyKey === undefined || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
-      throw new AppError(400, "IDEMPOTENCY_KEY_REQUIRED", "Send a UUID in the Idempotency-Key header");
+    if (
+      idempotencyKey === undefined ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        idempotencyKey,
+      )
+    ) {
+      throw new AppError(
+        400,
+        "IDEMPOTENCY_KEY_REQUIRED",
+        "Send a UUID in the Idempotency-Key header",
+      );
     }
     assertMarketplaceCheckoutEnabled();
     if (currency !== "NGN") {
-      throw new AppError(409, "CURRENCY_NOT_SUPPORTED", "Flutterwave marketplace checkout currently supports NGN only");
+      throw new AppError(
+        409,
+        "CURRENCY_NOT_SUPPORTED",
+        "Flutterwave marketplace checkout currently supports NGN only",
+      );
     }
     requestHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
     const existingAttempt = await getMarketplacePaymentForReplay(storeId, idempotencyKey);
     if (existingAttempt !== null) {
       if (existingAttempt.requestHash !== requestHash) {
-        throw new AppError(409, "IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was already used with a different checkout request");
+        throw new AppError(
+          409,
+          "IDEMPOTENCY_KEY_REUSED",
+          "This Idempotency-Key was already used with a different checkout request",
+        );
       }
       if (existingAttempt.status === "FAILED") {
-        throw new AppError(409, "PAYMENT_ATTEMPT_FAILED", "This payment attempt failed; use a new Idempotency-Key to try again");
+        throw new AppError(
+          409,
+          "PAYMENT_ATTEMPT_FAILED",
+          "This payment attempt failed; use a new Idempotency-Key to try again",
+        );
       }
       if (existingAttempt.checkoutUrl === null) {
-        throw new AppError(409, "PAYMENT_INITIATION_UNKNOWN", "This checkout is still being processed; do not start another payment attempt");
+        throw new AppError(
+          409,
+          "PAYMENT_INITIATION_UNKNOWN",
+          "This checkout is still being processed; do not start another payment attempt",
+        );
       }
       return checkoutReplayResult(existingAttempt);
     }
@@ -387,7 +423,11 @@ export async function initiateCheckout(
   // own branchId). A store without a default branch cannot sell.
   const store = await prisma.store.findUnique({
     where: { id: storeId },
-    select: { defaultBranchId: true, defaultBranch: { select: { address: true } } },
+    select: {
+      defaultBranchId: true,
+      marketplaceFeePayer: true,
+      defaultBranch: { select: { address: true } },
+    },
   });
   if (store === null) {
     throw new AppError(404, "NOT_FOUND", "Store not found");
@@ -485,7 +525,8 @@ export async function initiateCheckout(
   const activeOptionCount = await prisma.deliveryOption.count({
     where: { storeId, isActive: true, provider: "MANUAL" },
   });
-  const shipbubbleAvailable = shipbubbleClient.canQuote() && Boolean(store.defaultBranch?.address?.trim());
+  const shipbubbleAvailable =
+    shipbubbleClient.canQuote() && Boolean(store.defaultBranch?.address?.trim());
   let deliveryFee = new Prisma.Decimal(0);
   let deliverySnapshot: {
     deliveryOptionId: string | null;
@@ -508,8 +549,16 @@ export async function initiateCheckout(
   let selectedShipbubbleRate: SelectedShipbubbleRate | null = null;
 
   if (data.deliveryOptionId === undefined) {
-    if (data.shipbubbleQuoteId !== undefined || data.shipbubbleCourierId !== undefined || data.shipbubbleServiceCode !== undefined) {
-      throw new AppError(400, "VALIDATION_ERROR", "Shipbubble quote fields require a delivery option");
+    if (
+      data.shipbubbleQuoteId !== undefined ||
+      data.shipbubbleCourierId !== undefined ||
+      data.shipbubbleServiceCode !== undefined
+    ) {
+      throw new AppError(
+        400,
+        "VALIDATION_ERROR",
+        "Shipbubble quote fields require a delivery option",
+      );
     }
     if (activeOptionCount > 0 || shipbubbleAvailable) {
       throw new AppError(
@@ -519,32 +568,33 @@ export async function initiateCheckout(
       );
     }
   } else {
-    const option = data.deliveryOptionId === "shipbubble"
-      ? {
-          id: null,
-          kind: "DELIVERY" as const,
-          provider: "SHIPBUBBLE" as const,
-          name: "Shipbubble delivery",
-          baseFee: new Prisma.Decimal(0),
-          pickupAddressText: null,
-          pickupInstructions: null,
-          pickupHours: null,
-          pickupLocation: null,
-        }
-      : await prisma.deliveryOption.findFirst({
-          where: { id: data.deliveryOptionId, storeId, isActive: true, provider: "MANUAL" },
-          select: {
-            id: true,
-            kind: true,
-            provider: true,
-            name: true,
-            baseFee: true,
-            pickupAddressText: true,
-            pickupInstructions: true,
-            pickupHours: true,
-            pickupLocation: { select: { address: true } },
-          },
-        });
+    const option =
+      data.deliveryOptionId === "shipbubble"
+        ? {
+            id: null,
+            kind: "DELIVERY" as const,
+            provider: "SHIPBUBBLE" as const,
+            name: "Shipbubble delivery",
+            baseFee: new Prisma.Decimal(0),
+            pickupAddressText: null,
+            pickupInstructions: null,
+            pickupHours: null,
+            pickupLocation: null,
+          }
+        : await prisma.deliveryOption.findFirst({
+            where: { id: data.deliveryOptionId, storeId, isActive: true, provider: "MANUAL" },
+            select: {
+              id: true,
+              kind: true,
+              provider: true,
+              name: true,
+              baseFee: true,
+              pickupAddressText: true,
+              pickupInstructions: true,
+              pickupHours: true,
+              pickupLocation: { select: { address: true } },
+            },
+          });
     if (option === null) {
       throw new AppError(
         404,
@@ -584,7 +634,11 @@ export async function initiateCheckout(
         data.shipbubbleCourierId === undefined ||
         data.shipbubbleServiceCode === undefined
       ) {
-        throw new AppError(400, "SHIPBUBBLE_QUOTE_REQUIRED", "Choose a current Shipbubble courier quote before checkout");
+        throw new AppError(
+          400,
+          "SHIPBUBBLE_QUOTE_REQUIRED",
+          "Choose a current Shipbubble courier quote before checkout",
+        );
       }
       selectedShipbubbleRate = await verifyShipbubbleCheckoutQuote({
         storeId,
@@ -606,28 +660,44 @@ export async function initiateCheckout(
       });
       deliveryFee = new Prisma.Decimal(selectedShipbubbleRate.customerFee);
     } else {
-      if (data.shipbubbleQuoteId !== undefined || data.shipbubbleCourierId !== undefined || data.shipbubbleServiceCode !== undefined) {
-        throw new AppError(400, "VALIDATION_ERROR", "Shipbubble quote fields require a Shipbubble delivery option");
+      if (
+        data.shipbubbleQuoteId !== undefined ||
+        data.shipbubbleCourierId !== undefined ||
+        data.shipbubbleServiceCode !== undefined
+      ) {
+        throw new AppError(
+          400,
+          "VALIDATION_ERROR",
+          "Shipbubble quote fields require a Shipbubble delivery option",
+        );
       }
       deliveryFee = option.baseFee;
     }
     deliverySnapshot = {
       deliveryOptionId: option.id,
       deliveryKind: option.kind,
-      deliveryOptionName: selectedShipbubbleRate === null ? option.name : `${option.name} — ${selectedShipbubbleRate.courierName}`.slice(0, 200),
+      deliveryOptionName:
+        selectedShipbubbleRate === null
+          ? option.name
+          : `${option.name} — ${selectedShipbubbleRate.courierName}`.slice(0, 200),
       deliveryAddress: address,
       deliveryCity: city,
       deliveryState: state,
       deliveryPhone: phone,
       deliveryInstructions: instructions,
-      pickupAddress: option.kind === "PICKUP"
-        ? option.pickupAddressText ?? option.pickupLocation?.address ?? null
-        : null,
+      pickupAddress:
+        option.kind === "PICKUP"
+          ? (option.pickupAddressText ?? option.pickupLocation?.address ?? null)
+          : null,
       pickupInstructions: option.kind === "PICKUP" ? option.pickupInstructions : null,
       pickupHours: option.kind === "PICKUP" ? option.pickupHours : null,
       deliveryProvider: option.provider === "SHIPBUBBLE" ? "shipbubble" : "manual",
-      ...(selectedShipbubbleRate === null ? {} : { shipbubblePackageSize: selectedShipbubbleRate.packageSize }),
-      ...(selectedShipbubbleRate === null ? {} : { courierName: selectedShipbubbleRate.courierName }),
+      ...(selectedShipbubbleRate === null
+        ? {}
+        : { shipbubblePackageSize: selectedShipbubbleRate.packageSize }),
+      ...(selectedShipbubbleRate === null
+        ? {}
+        : { courierName: selectedShipbubbleRate.courierName }),
       ...(selectedShipbubbleRate === null
         ? {}
         : {
@@ -638,7 +708,26 @@ export async function initiateCheckout(
     };
   }
 
-  const total = lineTotal.sub(discountAmount).add(deliveryFee);
+  const discountedProductSubtotal = lineTotal.sub(discountAmount);
+  // Commission is 5% of discounted products only, following the existing
+  // policy. Delivery remains outside the commission base. For direct bank
+  // transfer, Brikoh cannot atomically collect its fee, so keep the existing
+  // non-platform-commission behavior and record no Brikoh fee.
+  const commissionPayer = paymentMethod === "flutterwave" ? store.marketplaceFeePayer : null;
+  const brikohFee =
+    paymentMethod === "flutterwave"
+      ? new Prisma.Decimal(
+          koboToNaira(
+            calculateCommissionKobo(
+              nairaToKobo(discountedProductSubtotal.toFixed(2)),
+              env.FLUTTERWAVE_MARKETPLACE_COMMISSION_BPS,
+            ),
+          ),
+        )
+      : new Prisma.Decimal(0);
+  const total = discountedProductSubtotal
+    .add(deliveryFee)
+    .add(commissionPayer === "CUSTOMER" ? brikohFee : 0);
   const checkoutDelivery =
     deliverySnapshot === null
       ? null
@@ -657,95 +746,114 @@ export async function initiateCheckout(
 
   let order: Awaited<ReturnType<typeof prisma.order.create>>;
   try {
-  order = await prisma.$transaction(async (tx) => {
-    if (selectedShipbubbleRate !== null) {
-      const consumed = await tx.shipbubbleRateQuote.updateMany({
-        where: {
-          id: selectedShipbubbleRate.quoteId,
-          storeId,
-          consumedAt: null,
-          expiresAt: { gt: new Date() },
-        },
-        data: { consumedAt: new Date() },
-      });
-      if (consumed.count !== 1) {
-        throw new AppError(409, "SHIPBUBBLE_QUOTE_ALREADY_USED", "That delivery quote expired or was already used; request new rates");
+    order = await prisma.$transaction(async (tx) => {
+      if (selectedShipbubbleRate !== null) {
+        const consumed = await tx.shipbubbleRateQuote.updateMany({
+          where: {
+            id: selectedShipbubbleRate.quoteId,
+            storeId,
+            consumedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          data: { consumedAt: new Date() },
+        });
+        if (consumed.count !== 1) {
+          throw new AppError(
+            409,
+            "SHIPBUBBLE_QUOTE_ALREADY_USED",
+            "That delivery quote expired or was already used; request new rates",
+          );
+        }
       }
-    }
-    // Coupon rules (maxUses / perCustomerUses / minSubtotal /
-    // firstOrderOnly) are enforced before the order write; the
-    // redemption row lands in the same transaction (no orphans).
-    const isCoupon =
-      discount !== null
-        ? await assertCouponEligible(tx, storeId, discount.id, customer.id, lineTotal)
-        : false;
-    const orderNumber = await nextOrderNumber(tx, storeId);
-    const created = await tx.order.create({
-      data: {
-        storeId,
-        branchId,
-        customerId: customer.id,
-        orderNumber,
-        status: "PENDING",
-        fulfillmentEvents: { create: { status: "ORDER_RECEIVED", source: "SYSTEM" } },
-        total,
-        discountAmount,
-        discountId: discount?.id ?? null,
-        source: data.origin ?? "STOREFRONT",
-        paymentProvider,
-        paymentReference,
-        receiptEmail: customerEmail,
-        deliveryFee,
-        ...(deliverySnapshot ?? {}),
-        bankAccountId: bankSnapshot?.bankAccountId ?? null,
-        bankName: bankSnapshot?.bankName ?? null,
-        accountName: bankSnapshot?.accountName ?? null,
-        accountNumber: bankSnapshot?.accountNumber ?? null,
-      },
-    });
-    if (paymentMethod === "flutterwave") {
-      await createMarketplacePaymentAttempt(tx, {
-        storeId,
-        orderId: created.id,
-        idempotencyKey: idempotencyKey!,
-        requestHash: requestHash!,
-        txReference: paymentReference,
-        amount: total.toFixed(2),
-        commissionableAmount: lineTotal.sub(discountAmount).toFixed(2),
+      // Coupon rules (maxUses / perCustomerUses / minSubtotal /
+      // firstOrderOnly) are enforced before the order write; the
+      // redemption row lands in the same transaction (no orphans).
+      const isCoupon =
+        discount !== null
+          ? await assertCouponEligible(tx, storeId, discount.id, customer.id, lineTotal)
+          : false;
+      const orderNumber = await nextOrderNumber(tx, storeId);
+      const created = await tx.order.create({
+        data: {
+          storeId,
+          branchId,
+          customerId: customer.id,
+          orderNumber,
+          status: "PENDING",
+          fulfillmentEvents: { create: { status: "ORDER_RECEIVED", source: "SYSTEM" } },
+          total,
+          brikohFee,
+          brikohFeePayer: commissionPayer,
+          discountAmount,
+          discountId: discount?.id ?? null,
+          source: data.origin ?? "STOREFRONT",
+          paymentProvider,
+          paymentReference,
+          receiptEmail: customerEmail,
+          deliveryFee,
+          ...(deliverySnapshot ?? {}),
+          bankAccountId: bankSnapshot?.bankAccountId ?? null,
+          bankName: bankSnapshot?.bankName ?? null,
+          accountName: bankSnapshot?.accountName ?? null,
+          accountNumber: bankSnapshot?.accountNumber ?? null,
+        },
       });
-    }
-    if (isCoupon) {
-      await createCouponRedemption(tx, {
-        storeId,
-        discountId: discount!.id,
-        orderId: created.id,
-        customerId: customer.id,
+      if (paymentMethod === "flutterwave") {
+        await createMarketplacePaymentAttempt(tx, {
+          storeId,
+          orderId: created.id,
+          idempotencyKey: idempotencyKey!,
+          requestHash: requestHash!,
+          txReference: paymentReference,
+          amount: total.toFixed(2),
+          commissionableAmount: lineTotal.sub(discountAmount).toFixed(2),
+          commissionPayer: commissionPayer ?? "MERCHANT",
+        });
+      }
+      if (isCoupon) {
+        await createCouponRedemption(tx, {
+          storeId,
+          discountId: discount!.id,
+          orderId: created.id,
+          customerId: customer.id,
+        });
+      }
+      await tx.orderLineItem.createMany({
+        data: [...quantities.values()].map((entry) => ({
+          storeId,
+          orderId: created.id,
+          productId: entry.productId,
+          variantId: entry.variantId,
+          quantity: entry.quantity,
+          unitPriceAtPurchase: effectiveUnitPrice(entry, ctx),
+        })),
       });
-    }
-    await tx.orderLineItem.createMany({
-      data: [...quantities.values()].map((entry) => ({
-        storeId,
-        orderId: created.id,
-        productId: entry.productId,
-        variantId: entry.variantId,
-        quantity: entry.quantity,
-        unitPriceAtPurchase: effectiveUnitPrice(entry, ctx),
-      })),
+      return created;
     });
-    return created;
-  });
   } catch (error) {
     if (paymentMethod === "flutterwave" && isUniqueConstraintError(error)) {
       const prior = await getMarketplacePaymentForReplay(storeId, idempotencyKey!);
       if (prior !== null) {
         if (prior.requestHash !== requestHash) {
-          throw new AppError(409, "IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was already used with a different checkout request");
+          throw new AppError(
+            409,
+            "IDEMPOTENCY_KEY_REUSED",
+            "This Idempotency-Key was already used with a different checkout request",
+          );
         }
         if (prior.status === "FAILED") {
-          throw new AppError(409, "PAYMENT_ATTEMPT_FAILED", "This payment attempt failed; use a new Idempotency-Key to try again");
+          throw new AppError(
+            409,
+            "PAYMENT_ATTEMPT_FAILED",
+            "This payment attempt failed; use a new Idempotency-Key to try again",
+          );
         }
         if (prior.checkoutUrl !== null) return checkoutReplayResult(prior);
-        throw new AppError(409, "PAYMENT_INITIATION_UNKNOWN", "This checkout is still being processed; do not start another payment attempt");
+        throw new AppError(
+          409,
+          "PAYMENT_INITIATION_UNKNOWN",
+          "This checkout is still being processed; do not start another payment attempt",
+        );
       }
     }
     throw error;
@@ -760,6 +868,8 @@ export async function initiateCheckout(
         id: order.id,
         orderNumber: order.orderNumber,
         total: order.total.toString(),
+        brikohFee: order.brikohFee.toString(),
+        brikohFeePayer: order.brikohFeePayer,
         discountAmount: discountAmount.toFixed(2),
         discountId: discount?.id ?? null,
         status: "PENDING",
@@ -781,7 +891,11 @@ export async function initiateCheckout(
 
   const attempt = await prisma.marketplacePayment.findFirst({ where: { orderId: order.id } });
   if (attempt === null || subaccountId === null) {
-    throw new AppError(500, "PAYMENT_ATTEMPT_MISSING", "The marketplace payment attempt was not recorded");
+    throw new AppError(
+      500,
+      "PAYMENT_ATTEMPT_MISSING",
+      "The marketplace payment attempt was not recorded",
+    );
   }
   const checkoutUrl = await initiateMarketplacePayment(
     attempt.id,
@@ -795,6 +909,8 @@ export async function initiateCheckout(
       id: order.id,
       orderNumber: order.orderNumber,
       total: order.total.toString(),
+      brikohFee: order.brikohFee.toString(),
+      brikohFeePayer: order.brikohFeePayer,
       discountAmount: discountAmount.toFixed(2),
       discountId: discount?.id ?? null,
       status: "PENDING",
@@ -824,6 +940,8 @@ export interface OrderSummary {
   paymentMethod: $Enums.PaymentMethod | null;
   source: $Enums.OrderSource;
   total: string;
+  brikohFee: string;
+  brikohFeePayer: "MERCHANT" | "CUSTOMER" | null;
   discountAmount: string;
   discountId: string | null;
   amountPaid: string | null;
@@ -948,6 +1066,8 @@ export async function listOrders(storeId: string, params: ListOrdersParams): Pro
       paymentMethod: true,
       source: true,
       total: true,
+      brikohFee: true,
+      brikohFeePayer: true,
       discountAmount: true,
       discountId: true,
       amountPaid: true,
@@ -979,6 +1099,8 @@ export async function listOrders(storeId: string, params: ListOrdersParams): Pro
     paymentMethod: row.paymentMethod,
     source: row.source,
     total: row.total.toFixed(2),
+    brikohFee: row.brikohFee.toFixed(2),
+    brikohFeePayer: row.brikohFeePayer,
     discountAmount: row.discountAmount.toFixed(2),
     discountId: row.discountId,
     amountPaid: row.amountPaid?.toFixed(2) ?? null,
@@ -1052,6 +1174,8 @@ export async function getOrderDetail(storeId: string, orderId: string): Promise<
       paymentMethod: true,
       source: true,
       total: true,
+      brikohFee: true,
+      brikohFeePayer: true,
       discountAmount: true,
       discountId: true,
       amountPaid: true,
@@ -1108,6 +1232,8 @@ export async function getOrderDetail(storeId: string, orderId: string): Promise<
       paymentMethod: row.paymentMethod,
       source: row.source,
       total: row.total.toFixed(2),
+      brikohFee: row.brikohFee.toFixed(2),
+      brikohFeePayer: row.brikohFeePayer,
       discountAmount: row.discountAmount.toFixed(2),
       discountId: row.discountId,
       amountPaid: row.amountPaid?.toFixed(2) ?? null,

@@ -29,9 +29,17 @@ paths:
       operationId: listBranchesForDelivery
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Branches with isDefault flags, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Branch' } } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        "200":
+          {
+            description: Branches with isDefault flags,
+            content:
+              {
+                application/json:
+                  { schema: { type: array, items: { $ref: "#/components/schemas/Branch" } } },
+              },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [Delivery management]
       summary: Create a branch with a Shipbubble pickup address
@@ -42,14 +50,18 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/BranchInput' }
-            example: { name: Main Branch, address: '12 Example Street, Ikeja, Lagos, Nigeria' }
+            schema: { $ref: "#/components/schemas/BranchInput" }
+            example: { name: Main Branch, address: "12 Example Street, Ikeja, Lagos, Nigeria" }
       responses:
-        '201': { description: Branch created, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "201":
+          {
+            description: Branch created,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Branch" } } },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/branches/{branchId}:
     get:
       tags: [Delivery management]
@@ -59,10 +71,14 @@ paths:
       parameters:
         - { name: branchId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Branch details, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "200":
+          {
+            description: Branch details,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Branch" } } },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     patch:
       tags: [Delivery management]
       summary: Update a branch address
@@ -75,15 +91,19 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/BranchUpdate' }
-            example: { address: '12 Example Street, Ikeja, Lagos, Nigeria' }
+            schema: { $ref: "#/components/schemas/BranchUpdate" }
+            example: { address: "12 Example Street, Ikeja, Lagos, Nigeria" }
       responses:
-        '200': { description: Updated branch, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Updated branch,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Branch" } } },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/branches/{branchId}/default:
     put:
       tags: [Delivery management]
@@ -94,10 +114,14 @@ paths:
       parameters:
         - { name: branchId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Branch marked as the store default, content: { application/json: { schema: { $ref: '#/components/schemas/Branch' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "200":
+          {
+            description: Branch marked as the store default,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Branch" } } },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/dashboard/products/shipping-options:
     get:
       tags: [Delivery management]
@@ -106,10 +130,18 @@ paths:
       operationId: getShipbubbleProductOptions
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Current Shipbubble catalog, content: { application/json: { schema: { $ref: '#/components/schemas/ShipbubbleProductOptions' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '502': { $ref: '#/components/responses/ProviderError' }
+        "200":
+          {
+            description: Current Shipbubble catalog,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ShipbubbleProductOptions" } },
+              },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/ProviderError" }
   /api/dashboard/products:
     post:
       tags: [Delivery management]
@@ -121,14 +153,26 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ShipbubbleReadyProductInput' }
-            example: { name: Cotton Shirt, price: '12000.00', initialStock: 10, shippingWeightKg: 0.5, shipbubbleCategoryId: 1, shipbubbleBoxSizeId: 1 }
+            schema: { $ref: "#/components/schemas/ShipbubbleReadyProductInput" }
+            example:
+              {
+                name: Cotton Shirt,
+                price: "12000.00",
+                initialStock: 10,
+                shippingWeightKg: 0.5,
+                shipbubbleCategoryId: 1,
+                shipbubbleBoxSizeId: 1,
+              }
       responses:
-        '201': { description: Product created, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '502': { $ref: '#/components/responses/ProviderError' }
+        "201":
+          {
+            description: Product created,
+            content: { application/json: { schema: { type: object, additionalProperties: true } } },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/ProviderError" }
   /api/dashboard/products/{productId}:
     patch:
       tags: [Delivery management]
@@ -142,15 +186,19 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ProductShippingDetailsUpdate' }
+            schema: { $ref: "#/components/schemas/ProductShippingDetailsUpdate" }
             example: { shippingWeightKg: 0.5, shipbubbleCategoryId: 1, shipbubbleBoxSizeId: 1 }
       responses:
-        '200': { description: Product updated, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '502': { $ref: '#/components/responses/ProviderError' }
+        "200":
+          {
+            description: Product updated,
+            content: { application/json: { schema: { type: object, additionalProperties: true } } },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/ProviderError" }
   /api/dashboard/products/{productId}/publish:
     post:
       tags: [Delivery management]
@@ -161,22 +209,55 @@ paths:
       parameters:
         - { name: productId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Published product, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Published product,
+            content: { application/json: { schema: { type: object, additionalProperties: true } } },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/public/storefront/{subdomain}:
     get:
       tags: [Delivery management]
       summary: Read a public store and its delivery options
-      description: Public route. Use the store subdomain returned by GET /api/dashboard/me. The response includes active delivery and pickup choices.
+      description: Public route. Use the store subdomain returned by GET /api/dashboard/me. The response includes active delivery and pickup choices plus the marketplace commission policy so the storefront can display an estimate. Checkout recalculates the fee server-side.
       operationId: getPublicStorefrontForDelivery
       parameters:
-        - { name: subdomain, in: path, required: true, schema: { type: string, example: ada-market } }
+        - {
+            name: subdomain,
+            in: path,
+            required: true,
+            schema: { type: string, example: ada-market },
+          }
       responses:
-        '200': { description: Storefront configuration including delivery options, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "200":
+          {
+            description: Storefront configuration including delivery options and marketplace commission policy,
+            content:
+              {
+                application/json:
+                  {
+                    schema: { type: object, additionalProperties: true },
+                    example:
+                      {
+                        storeName: "Ada Market",
+                        subdomain: ada-market,
+                        availablePaymentMethods: [flutterwave],
+                        marketplaceCommission:
+                          {
+                            feePayer: CUSTOMER,
+                            rateBasisPoints: 500,
+                            commissionBase: DISCOUNTED_PRODUCT_SUBTOTAL,
+                            deliveryIncludedInCommissionBase: false,
+                          },
+                        deliveryOptions: [],
+                      },
+                  },
+              },
+          }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/public/storefront/{subdomain}/products:
     get:
       tags: [Delivery management]
@@ -184,10 +265,19 @@ paths:
       description: Public route. Product IDs returned here are used in the Shipbubble rates request and checkout.
       operationId: listPublicProductsForDelivery
       parameters:
-        - { name: subdomain, in: path, required: true, schema: { type: string, example: ada-market } }
+        - {
+            name: subdomain,
+            in: path,
+            required: true,
+            schema: { type: string, example: ada-market },
+          }
       responses:
-        '200': { description: Public product list, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "200":
+          {
+            description: Public product list,
+            content: { application/json: { schema: { type: object, additionalProperties: true } } },
+          }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/dashboard/settings/delivery-options:
     get:
       tags: [Delivery management]
@@ -196,13 +286,22 @@ paths:
       operationId: listDeliveryOptions
       security: [{ BearerAuth: [] }]
       responses:
-        '200':
+        "200":
           description: Delivery options in storefront display order
           content:
             application/json:
-              schema: { type: object, required: [deliveryOptions], properties: { deliveryOptions: { type: array, items: { $ref: '#/components/schemas/DeliveryOption' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema:
+                {
+                  type: object,
+                  required: [deliveryOptions],
+                  properties:
+                    {
+                      deliveryOptions:
+                        { type: array, items: { $ref: "#/components/schemas/DeliveryOption" } },
+                    },
+                }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [Delivery management]
       summary: Create a manual delivery or pickup option
@@ -213,13 +312,26 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/DeliveryOptionInput' }
-            example: { name: Store pickup, kind: PICKUP, baseFee: '0.00', pickupAddressText: '12 Example Road, Ikeja, Lagos', pickupInstructions: 'Ask for your order at the counter.', pickupHours: 'Mon–Sat, 9:00–18:00 WAT' }
+            schema: { $ref: "#/components/schemas/DeliveryOptionInput" }
+            example:
+              {
+                name: Store pickup,
+                kind: PICKUP,
+                baseFee: "0.00",
+                pickupAddressText: "12 Example Road, Ikeja, Lagos",
+                pickupInstructions: "Ask for your order at the counter.",
+                pickupHours: "Mon–Sat, 9:00–18:00 WAT",
+              }
       responses:
-        '201': { description: Delivery option created, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryOption' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        "201":
+          {
+            description: Delivery option created,
+            content:
+              { application/json: { schema: { $ref: "#/components/schemas/DeliveryOption" } } },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/dashboard/settings/delivery-options/{optionId}:
     put:
       tags: [Delivery management]
@@ -232,13 +344,18 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/DeliveryOptionUpdate' }
+            schema: { $ref: "#/components/schemas/DeliveryOptionUpdate" }
       responses:
-        '200': { description: Updated delivery option, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryOption' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "200":
+          {
+            description: Updated delivery option,
+            content:
+              { application/json: { schema: { $ref: "#/components/schemas/DeliveryOption" } } },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [Delivery management]
       summary: Delete a manual delivery or pickup option
@@ -247,10 +364,13 @@ paths:
       parameters:
         - { name: optionId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '204': { description: Delivery option deleted; existing orders retain their frozen delivery details }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "204":
+          {
+            description: Delivery option deleted; existing orders retain their frozen delivery details,
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/public/checkout/{subdomain}/shipping-rates:
     post:
       tags: [Delivery management]
@@ -263,26 +383,26 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ShipbubbleRatesRequest' }
+            schema: { $ref: "#/components/schemas/ShipbubbleRatesRequest" }
             example:
-              customer: { name: Test Buyer, email: buyer@example.com, phone: '+2348012345678' }
-              items: [{ productId: '4b52e9be-daa9-47ec-8c9e-0836211712cc', quantity: 1 }]
+              customer: { name: Test Buyer, email: buyer@example.com, phone: "+2348012345678" }
+              items: [{ productId: "4b52e9be-daa9-47ec-8c9e-0836211712cc", quantity: 1 }]
               deliveryOptionId: shipbubble
-              deliveryAddress: '10 Example Street'
+              deliveryAddress: "10 Example Street"
               deliveryCity: Ikeja
               deliveryState: Lagos
-              deliveryPhone: '+2348012345678'
+              deliveryPhone: "+2348012345678"
       responses:
-        '200':
+        "200":
           description: Current courier rates and quote reference
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ShipbubbleRatesResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { description: Address is invalid or no courier rates are available }
-        '502': { $ref: '#/components/responses/ProviderError' }
+              schema: { $ref: "#/components/schemas/ShipbubbleRatesResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { description: Address is invalid or no courier rates are available }
+        "502": { $ref: "#/components/responses/ProviderError" }
   /api/dashboard/orders/{orderId}:
     get:
       tags: [Storefront and POS checkout]
@@ -291,19 +411,32 @@ paths:
       operationId: getDashboardOrder
       security: [{ BearerAuth: [] }]
       parameters:
-        - { name: orderId, in: path, required: true, schema: { type: string, format: uuid }, example: 01a27ad7-4432-71e8-907e-82db37028548 }
+        - {
+            name: orderId,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+            example: 01a27ad7-4432-71e8-907e-82db37028548,
+          }
       responses:
-        '200':
+        "200":
           description: Order details and current payment status
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
               example:
-                order: { id: 01a27ad7-4432-71e8-907e-82db37028548, orderNumber: BRI-2026-000123, status: PAID, paymentMethod: CARD, total: '29000.00' }
+                order:
+                  {
+                    id: 01a27ad7-4432-71e8-907e-82db37028548,
+                    orderNumber: BRI-2026-000123,
+                    status: PAID,
+                    paymentMethod: CARD,
+                    total: "29000.00",
+                  }
                 lineItems: []
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/dashboard/orders/{orderId}/fulfillment:
     get:
       tags: [Delivery management]
@@ -313,10 +446,15 @@ paths:
       parameters:
         - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Fulfillment and event history, content: { application/json: { schema: { $ref: '#/components/schemas/FulfillmentView' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "200":
+          {
+            description: Fulfillment and event history,
+            content:
+              { application/json: { schema: { $ref: "#/components/schemas/FulfillmentView" } } },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     patch:
       tags: [Delivery management]
       summary: Update manual delivery or pickup status
@@ -325,20 +463,30 @@ paths:
       security: [{ BearerAuth: [] }]
       parameters:
         - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 8, maxLength: 200 } }
+        - {
+            name: Idempotency-Key,
+            in: header,
+            required: false,
+            schema: { type: string, minLength: 8, maxLength: 200 },
+          }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/FulfillmentUpdate' }
-            example: { status: PREPARING, note: 'Items packed for dispatch' }
+            schema: { $ref: "#/components/schemas/FulfillmentUpdate" }
+            example: { status: PREPARING, note: "Items packed for dispatch" }
       responses:
-        '200': { description: Updated fulfillment projection, content: { application/json: { schema: { $ref: '#/components/schemas/FulfillmentView' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Updated fulfillment projection,
+            content:
+              { application/json: { schema: { $ref: "#/components/schemas/FulfillmentView" } } },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/orders/{orderId}/shipbubble/book:
     post:
       tags: [Delivery management]
@@ -349,12 +497,18 @@ paths:
       parameters:
         - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Booking state, courier and tracking details, content: { application/json: { schema: { $ref: '#/components/schemas/ShipbubbleBooking' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '502': { $ref: '#/components/responses/ProviderError' }
+        "200":
+          {
+            description: Booking state,
+            courier and tracking details,
+            content:
+              { application/json: { schema: { $ref: "#/components/schemas/ShipbubbleBooking" } } },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502": { $ref: "#/components/responses/ProviderError" }
   /api/dashboard/orders/{orderId}/shipbubble/cancel:
     post:
       tags: [Delivery management]
@@ -365,11 +519,28 @@ paths:
       parameters:
         - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Cancellation result, content: { application/json: { schema: { type: object, required: [cancelled, refundIssued], properties: { cancelled: { type: boolean }, refundIssued: { type: boolean } } }, example: { cancelled: true, refundIssued: false } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Cancellation result,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        required: [cancelled, refundIssued],
+                        properties:
+                          { cancelled: { type: boolean }, refundIssued: { type: boolean } },
+                      },
+                    example: { cancelled: true, refundIssued: false },
+                  },
+              },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/webhooks/shipbubble/{webhookSecret}:
     post:
       tags: [Delivery management]
@@ -377,17 +548,42 @@ paths:
       description: Shipbubble posts shipment updates to this secret path. Repeated updates are deduplicated and status history is retained. Configure the endpoint using SHIPBUBBLE_WEBHOOK_SECRET; use HTTPS and keep the URL secret.
       operationId: receiveShipbubbleWebhook
       parameters:
-        - { name: webhookSecret, in: path, required: true, schema: { type: string, minLength: 32 }, description: Configured high-entropy webhook secret; never publish it in client code. }
+        - {
+            name: webhookSecret,
+            in: path,
+            required: true,
+            schema: { type: string, minLength: 32 },
+            description: Configured high-entropy webhook secret; never publish it in client code.,
+          }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ShipbubbleWebhook' }
+            schema: { $ref: "#/components/schemas/ShipbubbleWebhook" }
       responses:
-        '200': { description: Webhook accepted or duplicate, content: { application/json: { schema: { type: object, required: [accepted, duplicate], properties: { accepted: { type: boolean, const: true }, duplicate: { type: boolean } } } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { description: Invalid webhook secret }
-        '404': { description: Shipment is not registered }
+        "200":
+          {
+            description: Webhook accepted or duplicate,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        required: [accepted, duplicate],
+                        properties:
+                          {
+                            accepted: { type: boolean, const: true },
+                            duplicate: { type: boolean },
+                          },
+                      },
+                  },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { description: Invalid webhook secret }
+        "404": { description: Shipment is not registered }
   /api/dashboard/payments/merchant-account:
     get:
       tags: [Merchant settlement account]
@@ -396,14 +592,24 @@ paths:
       operationId: getMerchantPaymentAccount
       security: [{ BearerAuth: [] }]
       responses:
-        '200':
+        "200":
           description: Merchant settlement account state
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/MerchantPaymentAccount' }
-              example: { configured: true, status: ACTIVE, bankName: Access Bank, accountName: Ada Market Ltd, accountNumberMasked: '••••6789', verifiedAt: '2026-11-26T10:00:00.000Z', activatedAt: '2026-11-26T10:00:02.000Z', updatedAt: '2026-11-26T10:00:02.000Z' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: { $ref: "#/components/schemas/MerchantPaymentAccount" }
+              example:
+                {
+                  configured: true,
+                  status: ACTIVE,
+                  bankName: Access Bank,
+                  accountName: Ada Market Ltd,
+                  accountNumberMasked: "••••6789",
+                  verifiedAt: "2026-11-26T10:00:00.000Z",
+                  activatedAt: "2026-11-26T10:00:02.000Z",
+                  updatedAt: "2026-11-26T10:00:02.000Z",
+                }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     put:
       tags: [Merchant settlement account]
       summary: Verify bank details and create the Flutterwave subaccount
@@ -414,21 +620,76 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/MerchantPaymentAccountInput' }
-            example: { bankCode: '044', accountNumber: '0123456789' }
+            schema: { $ref: "#/components/schemas/MerchantPaymentAccountInput" }
+            example: { bankCode: "044", accountNumber: "0123456789" }
       responses:
-        '200':
+        "200":
           description: Verified and configured settlement account
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/MerchantPaymentAccount' }
-              example: { status: ACTIVE, bankName: Access Bank, accountName: Ada Market Ltd, accountNumberMasked: '••••6789', verifiedAt: '2026-11-26T10:00:00.000Z', activatedAt: '2026-11-26T10:00:02.000Z', updatedAt: '2026-11-26T10:00:02.000Z' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { description: Bank account verification failed }
-        '502': { $ref: '#/components/responses/ProviderError' }
+              schema: { $ref: "#/components/schemas/MerchantPaymentAccount" }
+              example:
+                {
+                  status: ACTIVE,
+                  bankName: Access Bank,
+                  accountName: Ada Market Ltd,
+                  accountNumberMasked: "••••6789",
+                  verifiedAt: "2026-11-26T10:00:00.000Z",
+                  activatedAt: "2026-11-26T10:00:02.000Z",
+                  updatedAt: "2026-11-26T10:00:02.000Z",
+                }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { description: Bank account verification failed }
+        "502": { $ref: "#/components/responses/ProviderError" }
+  /api/dashboard/payments/commission-settings:
+    get:
+      tags: [Merchant settlement account]
+      summary: Read who pays Brikoh's marketplace commission
+      description: Owner-only. The commission rate is configured by Brikoh and the base is the discounted product subtotal; delivery is excluded. The setting applies to Flutterwave storefront checkout.
+      operationId: getMarketplaceCommissionSettings
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Current commission payer policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarketplaceCommissionSettings" }
+              example:
+                {
+                  feePayer: CUSTOMER,
+                  rateBasisPoints: 500,
+                  commissionBase: DISCOUNTED_PRODUCT_SUBTOTAL,
+                  deliveryIncludedInCommissionBase: false,
+                  appliesTo: FLUTTERWAVE_CHECKOUT,
+                }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [Merchant settlement account]
+      summary: Choose whether the merchant or customer pays Brikoh's commission
+      description: Owner-only. Switching the setting affects future checkouts only. Existing orders keep their checkout-time fee and payer snapshot. Bank transfer checkout is not affected because it does not use Flutterwave split settlement.
+      operationId: updateMarketplaceCommissionSettings
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MarketplaceCommissionSettingsInput" }
+            examples:
+              customerPays: { value: { feePayer: CUSTOMER } }
+              merchantPays: { value: { feePayer: MERCHANT } }
+      responses:
+        "200":
+          description: Updated commission payer policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarketplaceCommissionSettings" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/dashboard/payments/settlements:
     get:
       tags: [Merchant settlement account]
@@ -437,54 +698,93 @@ paths:
       operationId: getOrderSettlements
       security: [{ BearerAuth: [] }]
       responses:
-        '200':
+        "200":
           description: Paid order status projections
           content:
             application/json:
-              schema: { type: object, required: [settlements], properties: { settlements: { type: array, items: { $ref: '#/components/schemas/Settlement' } } } }
+              schema:
+                {
+                  type: object,
+                  required: [settlements],
+                  properties:
+                    {
+                      settlements:
+                        { type: array, items: { $ref: "#/components/schemas/Settlement" } },
+                    },
+                }
               example:
                 settlements:
                   - orderId: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4
                     reference: BRK-AB12CD34EF
-                    total: '1998.00'
+                    total: "1998.00"
                     currency: NGN
                     transactionStatus: success
-                    paidAt: '2026-11-23T10:10:00.000Z'
-                    settlement: { status: PENDING, settledAt: null, detail: 'Payment succeeded; merchant settlement confirmation is pending' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+                    paidAt: "2026-11-23T10:10:00.000Z"
+                    settlement:
+                      {
+                        status: PENDING,
+                        settledAt: null,
+                        detail: "Payment succeeded; merchant settlement confirmation is pending",
+                      }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/public/checkout/{subdomain}:
     post:
       tags: [Storefront and POS checkout]
       summary: Create a storefront order and initialize payment
-      description: Public. Product prices, discount, delivery fee and total are calculated server-side. Flutterwave is the default and requires an Idempotency-Key UUID plus an active merchant subaccount. Brikoh takes 5% of the discounted product subtotal, excluding delivery fees, and absorbs processing fees. bank_transfer remains an optional manual method.
+      description: Public. Product prices, discount, delivery fee, Brikoh commission and total are calculated server-side. Flutterwave is the default and requires an Idempotency-Key UUID plus an active merchant subaccount. Brikoh's rate is 5% of the discounted product subtotal, excluding delivery fees. The store's feePayer setting determines whether the commission is added to the customer's total or deducted from the merchant allocation. Provider processing fees remain Brikoh-borne. bank_transfer does not apply this marketplace commission setting.
       operationId: createStorefrontCheckout
       parameters:
-        - { name: subdomain, in: path, required: true, schema: { type: string, example: ada-market } }
-        - { name: Idempotency-Key, in: header, required: true, description: UUID reused for retries of this exact checkout request, schema: { type: string, format: uuid }, example: 2d85b7d8-9f8f-4b9e-a9e0-2e8bc4fbe701 }
+        - {
+            name: subdomain,
+            in: path,
+            required: true,
+            schema: { type: string, example: ada-market },
+          }
+        - {
+            name: Idempotency-Key,
+            in: header,
+            required: true,
+            description: UUID reused for retries of this exact checkout request,
+            schema: { type: string, format: uuid },
+            example: 2d85b7d8-9f8f-4b9e-a9e0-2e8bc4fbe701,
+          }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CheckoutRequest' }
+            schema: { $ref: "#/components/schemas/CheckoutRequest" }
             example:
-              customer: { name: Ade Buyer, email: buyer@example.com, phone: '+2348012345678' }
+              customer: { name: Ade Buyer, email: buyer@example.com, phone: "+2348012345678" }
               items: [{ productId: 4b52e9be-daa9-47ec-8c9e-0836211712cc, quantity: 2 }]
               paymentMethod: flutterwave
               origin: SOCIAL
       responses:
-        '200':
+        "200":
           description: Order and payment instructions
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CheckoutResponse' }
+              schema: { $ref: "#/components/schemas/CheckoutResponse" }
               example:
-                order: { id: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4, orderNumber: BRI-2026-000123, total: '1998.00', discountAmount: '0.00', discountId: null, status: PENDING }
-                payment: { provider: flutterwave, reference: BRK-AB12CD34EF, redirectUrl: 'https://checkout.flutterwave.com/example' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '502': { $ref: '#/components/responses/ProviderError' }
+                order:
+                  {
+                    id: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4,
+                    orderNumber: BRI-2026-000123,
+                    total: "1998.00",
+                    discountAmount: "0.00",
+                    discountId: null,
+                    status: PENDING,
+                  }
+                payment:
+                  {
+                    provider: flutterwave,
+                    reference: BRK-AB12CD34EF,
+                    redirectUrl: "https://checkout.flutterwave.com/example",
+                  }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502": { $ref: "#/components/responses/ProviderError" }
   /api/dashboard/orders:
     get:
       tags: [Storefront and POS checkout]
@@ -493,13 +793,31 @@ paths:
       operationId: listDashboardOrders
       security: [{ BearerAuth: [] }]
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, AWAITING_PAYMENT, PAID, SHIPPED, CANCELLED, REFUNDED, FAILED] } }
-        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - {
+            name: status,
+            in: query,
+            required: false,
+            schema:
+              {
+                type: string,
+                enum: [PENDING, AWAITING_PAYMENT, PAID, SHIPPED, CANCELLED, REFUNDED, FAILED],
+              },
+          }
+        - {
+            name: limit,
+            in: query,
+            required: false,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 25 },
+          }
         - { name: cursor, in: query, required: false, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Paginated order list, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        "200":
+          {
+            description: Paginated order list,
+            content: { application/json: { schema: { type: object, additionalProperties: true } } },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [Storefront and POS checkout]
       summary: Record a POS sale
@@ -507,23 +825,60 @@ paths:
       operationId: recordPosSale
       security: [{ BearerAuth: [] }]
       parameters:
-        - { name: Idempotency-Key, in: header, required: false, description: Required for CARD and reused for retries of the same card sale, schema: { type: string, format: uuid }, example: 2d85b7d8-9f8f-4b9e-a9e0-2e8bc4fbe701 }
+        - {
+            name: Idempotency-Key,
+            in: header,
+            required: false,
+            description: Required for CARD and reused for retries of the same card sale,
+            schema: { type: string, format: uuid },
+            example: 2d85b7d8-9f8f-4b9e-a9e0-2e8bc4fbe701,
+          }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PosSaleRequest' }
+            schema: { $ref: "#/components/schemas/PosSaleRequest" }
             example:
               items: [{ productId: 4b52e9be-daa9-47ec-8c9e-0836211712cc, quantity: 2 }]
               paymentMethod: CARD
               customerId: 6ba8df9c-ec82-4534-8b6f-7365bc5603d1
               email: buyer@example.com
       responses:
-        '201': { description: Sale recorded or card checkout initialized, content: { application/json: { schema: { type: object, additionalProperties: true }, example: { order: { id: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4, orderNumber: BRI-2026-000123, status: PENDING, total: '1998.00', paymentMethod: CARD }, payment: { provider: flutterwave, reference: BRK-AB12CD34EF, redirectUrl: 'https://checkout.flutterwave.com/example' } } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "201":
+          {
+            description: Sale recorded or card checkout initialized,
+            content:
+              {
+                application/json:
+                  {
+                    schema: { type: object, additionalProperties: true },
+                    example:
+                      {
+                        order:
+                          {
+                            id: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4,
+                            orderNumber: BRI-2026-000123,
+                            status: PENDING,
+                            total: "2098.00",
+                            brikohFee: "100.00",
+                            brikohFeePayer: CUSTOMER,
+                            discountAmount: "0.00",
+                            paymentMethod: CARD,
+                          },
+                        payment:
+                          {
+                            provider: flutterwave,
+                            reference: BRK-AB12CD34EF,
+                            redirectUrl: "https://checkout.flutterwave.com/example",
+                          },
+                      },
+                  },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/public/orders/{orderId}:
     get:
       tags: [Bank transfers]
@@ -533,8 +888,33 @@ paths:
       parameters:
         - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Public order payment projection, content: { application/json: { schema: { $ref: '#/components/schemas/PublicOrderPayment' }, example: { id: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4, status: PENDING, paymentProvider: bank_transfer, paymentReference: ord_8cfab7d16f064910a663ab59, bankDetails: { bankName: Example Bank, accountName: Ada Market, accountNumber: '0123456789', reference: ord_8cfab7d16f064910a663ab59 }, delivery: null } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "200":
+          {
+            description: Public order payment projection,
+            content:
+              {
+                application/json:
+                  {
+                    schema: { $ref: "#/components/schemas/PublicOrderPayment" },
+                    example:
+                      {
+                        id: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4,
+                        status: PENDING,
+                        paymentProvider: bank_transfer,
+                        paymentReference: ord_8cfab7d16f064910a663ab59,
+                        bankDetails:
+                          {
+                            bankName: Example Bank,
+                            accountName: Ada Market,
+                            accountNumber: "0123456789",
+                            reference: ord_8cfab7d16f064910a663ab59,
+                          },
+                        delivery: null,
+                      },
+                  },
+              },
+          }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [Bank transfers]
       summary: Customer reports that a bank transfer was sent
@@ -543,9 +923,14 @@ paths:
       parameters:
         - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Payment claim recorded, content: { application/json: { schema: { $ref: '#/components/schemas/PublicOrderPayment' } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Payment claim recorded,
+            content:
+              { application/json: { schema: { $ref: "#/components/schemas/PublicOrderPayment" } } },
+          }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/orders/{orderId}/confirm-payment:
     post:
       tags: [Bank transfers]
@@ -559,14 +944,35 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [confirmedAmount], properties: { confirmedAmount: { oneOf: [{ type: number, exclusiveMinimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,2})?$' }], example: '1998.00' } } }
-            example: { confirmedAmount: '1998.00' }
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [confirmedAmount],
+                properties:
+                  {
+                    confirmedAmount:
+                      {
+                        oneOf:
+                          [
+                            { type: number, exclusiveMinimum: 0 },
+                            { type: string, pattern: '^\d+(\.\d{1,2})?$' },
+                          ],
+                        example: "1998.00",
+                      },
+                  },
+              }
+            example: { confirmedAmount: "1998.00" }
       responses:
-        '200': { description: Updated order detail, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Updated order detail,
+            content: { application/json: { schema: { type: object, additionalProperties: true } } },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/orders/{orderId}/reject-payment:
     post:
       tags: [Bank transfers]
@@ -577,10 +983,14 @@ paths:
       parameters:
         - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Updated order detail, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Updated order detail,
+            content: { application/json: { schema: { type: object, additionalProperties: true } } },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/wallet:
     get:
       tags: [Merchant wallet]
@@ -589,9 +999,43 @@ paths:
       operationId: getWalletOverview
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Current balances and up to 25 recent movements, content: { application/json: { schema: { $ref: '#/components/schemas/WalletOverview' }, example: { wallet: { currency: NGN, available: '25000.00', pending: '5000.00', withdrawn: '12000.00', totalCredits: '42000.00' }, recentEntries: [{ id: 4ae8aede-72e3-4134-8220-38a38db32be0, type: CREDIT, source: ORDER_PAYMENT, amount: '1998.00', balanceAfter: '25000.00', orderId: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4, payoutId: null, createdAt: '2026-11-23T10:00:00.000Z' }] } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        "200":
+          {
+            description: Current balances and up to 25 recent movements,
+            content:
+              {
+                application/json:
+                  {
+                    schema: { $ref: "#/components/schemas/WalletOverview" },
+                    example:
+                      {
+                        wallet:
+                          {
+                            currency: NGN,
+                            available: "25000.00",
+                            pending: "5000.00",
+                            withdrawn: "12000.00",
+                            totalCredits: "42000.00",
+                          },
+                        recentEntries:
+                          [
+                            {
+                              id: 4ae8aede-72e3-4134-8220-38a38db32be0,
+                              type: CREDIT,
+                              source: ORDER_PAYMENT,
+                              amount: "1998.00",
+                              balanceAfter: "25000.00",
+                              orderId: 77e0c7d0-c22f-4d80-8d5a-a922a254f5f4,
+                              payoutId: null,
+                              createdAt: "2026-11-23T10:00:00.000Z",
+                            },
+                          ],
+                      },
+                  },
+              },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/dashboard/wallet/bank-accounts:
     get:
       tags: [Merchant wallet]
@@ -599,9 +1043,43 @@ paths:
       operationId: listPayoutBankAccounts
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Accounts expose masked account numbers only, content: { application/json: { schema: { type: object, required: [bankAccounts], properties: { bankAccounts: { type: array, items: { $ref: '#/components/schemas/BankAccount' } } } }, example: { bankAccounts: [{ id: 11519f95-0384-49d5-984f-251c2f6f6ec3, accountName: Ada Market, bankName: Example Bank, bankCode: '058', maskedAccountNumber: '0123••••6789', isDefault: true, createdAt: '2026-11-23T10:00:00.000Z' }] } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        "200":
+          {
+            description: Accounts expose masked account numbers only,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        required: [bankAccounts],
+                        properties:
+                          {
+                            bankAccounts:
+                              { type: array, items: { $ref: "#/components/schemas/BankAccount" } },
+                          },
+                      },
+                    example:
+                      {
+                        bankAccounts:
+                          [
+                            {
+                              id: 11519f95-0384-49d5-984f-251c2f6f6ec3,
+                              accountName: Ada Market,
+                              bankName: Example Bank,
+                              bankCode: "058",
+                              maskedAccountNumber: "0123••••6789",
+                              isDefault: true,
+                              createdAt: "2026-11-23T10:00:00.000Z",
+                            },
+                          ],
+                      },
+                  },
+              },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [Merchant wallet]
       summary: Add a payout bank account
@@ -612,14 +1090,35 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateBankAccountRequest' }
-            example: { accountNumber: '0123456789', bankName: Example Bank, bankCode: '058', isDefault: true }
+            schema: { $ref: "#/components/schemas/CreateBankAccountRequest" }
+            example:
+              {
+                accountNumber: "0123456789",
+                bankName: Example Bank,
+                bankCode: "058",
+                isDefault: true,
+              }
       responses:
-        '201': { description: Created account, content: { application/json: { schema: { type: object, required: [bankAccount], properties: { bankAccount: { $ref: '#/components/schemas/BankAccount' } } } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '502': { $ref: '#/components/responses/ProviderError' }
+        "201":
+          {
+            description: Created account,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        required: [bankAccount],
+                        properties: { bankAccount: { $ref: "#/components/schemas/BankAccount" } },
+                      },
+                  },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/ProviderError" }
   /api/dashboard/wallet/bank-accounts/{bankAccountId}:
     delete:
       tags: [Merchant wallet]
@@ -630,11 +1129,11 @@ paths:
       parameters:
         - { name: bankAccountId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '204': { description: Deleted; no response body }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "204": { description: Deleted; no response body }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/wallet/withdrawals:
     get:
       tags: [Merchant wallet]
@@ -643,11 +1142,35 @@ paths:
       security: [{ BearerAuth: [] }]
       parameters:
         - { name: cursor, in: query, schema: { type: string, format: uuid } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
       responses:
-        '200': { description: Cursor-paginated payout list, content: { application/json: { schema: { type: object, required: [withdrawals, nextCursor], properties: { withdrawals: { type: array, items: { $ref: '#/components/schemas/Payout' } }, nextCursor: { type: [string, 'null'], format: uuid } } } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        "200":
+          {
+            description: Cursor-paginated payout list,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        required: [withdrawals, nextCursor],
+                        properties:
+                          {
+                            withdrawals:
+                              { type: array, items: { $ref: "#/components/schemas/Payout" } },
+                            nextCursor: { type: [string, "null"], format: uuid },
+                          },
+                      },
+                  },
+              },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [Merchant wallet]
       summary: Withdraw wallet funds to a saved bank account
@@ -658,15 +1181,51 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [bankAccountId, amount], properties: { bankAccountId: { type: string, format: uuid }, amount: { type: string, pattern: '^\d+(\.\d{1,2})?$' } } }
-            example: { bankAccountId: 11519f95-0384-49d5-984f-251c2f6f6ec3, amount: '5000.00' }
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [bankAccountId, amount],
+                properties:
+                  {
+                    bankAccountId: { type: string, format: uuid },
+                    amount: { type: string, pattern: '^\d+(\.\d{1,2})?$' },
+                  },
+              }
+            example: { bankAccountId: 11519f95-0384-49d5-984f-251c2f6f6ec3, amount: "5000.00" }
       responses:
-        '201': { description: Created payout (may already be FAILED if the provider rejected the transfer), content: { application/json: { schema: { $ref: '#/components/schemas/Payout' }, example: { id: 1f7de108-498c-45aa-b7e0-b8d9822f6ab5, reference: wd_0d8c6f2373a145e0bb552596aaff8123, amount: '5000.00', status: PROCESSING, createdAt: '2026-11-23T10:00:00.000Z', processedAt: null, bankAccount: { id: 11519f95-0384-49d5-984f-251c2f6f6ec3, maskedAccountNumber: '0123••••6789', bankName: Example Bank, accountName: Ada Market } } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '502': { $ref: '#/components/responses/ProviderError' }
+        "201":
+          {
+            description: Created payout (may already be FAILED if the provider rejected the transfer),
+            content:
+              {
+                application/json:
+                  {
+                    schema: { $ref: "#/components/schemas/Payout" },
+                    example:
+                      {
+                        id: 1f7de108-498c-45aa-b7e0-b8d9822f6ab5,
+                        reference: wd_0d8c6f2373a145e0bb552596aaff8123,
+                        amount: "5000.00",
+                        status: PROCESSING,
+                        createdAt: "2026-11-23T10:00:00.000Z",
+                        processedAt: null,
+                        bankAccount:
+                          {
+                            id: 11519f95-0384-49d5-984f-251c2f6f6ec3,
+                            maskedAccountNumber: "0123••••6789",
+                            bankName: Example Bank,
+                            accountName: Ada Market,
+                          },
+                      },
+                  },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502": { $ref: "#/components/responses/ProviderError" }
   /api/webhooks/flutterwave:
     post:
       tags: [Payment webhooks]
@@ -679,14 +1238,46 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/FlutterwaveWebhook' }
-            example: { event: charge.completed, data: { id: 285959875, tx_ref: BRK-AB12CD34EF, status: successful, amount: 1998, currency: NGN, app_fee: 49.95 } }
+            schema: { $ref: "#/components/schemas/FlutterwaveWebhook" }
+            example:
+              {
+                event: charge.completed,
+                data:
+                  {
+                    id: 285959875,
+                    tx_ref: BRK-AB12CD34EF,
+                    status: successful,
+                    amount: 1998,
+                    currency: NGN,
+                    app_fee: 49.95,
+                  },
+              }
       responses:
-        '200': { description: Accepted or duplicate, content: { application/json: { schema: { type: object, required: [accepted, outcome], properties: { accepted: { type: boolean, const: true }, outcome: { type: string, enum: [PROCESSED, DUPLICATE, IGNORED] } } }, example: { accepted: true, outcome: PROCESSED } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { description: Invalid Flutterwave secret hash }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Accepted or duplicate,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        required: [accepted, outcome],
+                        properties:
+                          {
+                            accepted: { type: boolean, const: true },
+                            outcome: { type: string, enum: [PROCESSED, DUPLICATE, IGNORED] },
+                          },
+                      },
+                    example: { accepted: true, outcome: PROCESSED },
+                  },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { description: Invalid Flutterwave secret hash }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/webhooks/paystack:
     post:
       tags: [Payment webhooks]
@@ -701,14 +1292,41 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PaystackWebhook' }
-            example: { event: charge.success, data: { id: 'evt_123456', reference: ord_8cfab7d16f064910a663ab59, status: success } }
+            schema: { $ref: "#/components/schemas/PaystackWebhook" }
+            example:
+              {
+                event: charge.success,
+                data:
+                  { id: "evt_123456", reference: ord_8cfab7d16f064910a663ab59, status: success },
+              }
       responses:
-        '200': { description: Accepted, including duplicate and unsupported events, content: { application/json: { schema: { type: object, required: [accepted], properties: { accepted: { type: boolean, const: true } } }, example: { accepted: true } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { description: Invalid signature, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Accepted,
+            including duplicate and unsupported events,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        required: [accepted],
+                        properties: { accepted: { type: boolean, const: true } },
+                      },
+                    example: { accepted: true },
+                  },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401":
+          {
+            description: Invalid signature,
+            content:
+              { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+          }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/invoices/{invoiceId}/payments:
     post:
       tags: [Invoices and credit]
@@ -722,15 +1340,50 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [amount], properties: { amount: { oneOf: [{ type: number, exclusiveMinimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,2})?$' }] }, note: { type: string, maxLength: 500 } } }
-            example: { amount: '2500.00', note: Bank transfer received }
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [amount],
+                properties:
+                  {
+                    amount:
+                      {
+                        oneOf:
+                          [
+                            { type: number, exclusiveMinimum: 0 },
+                            { type: string, pattern: '^\d+(\.\d{1,2})?$' },
+                          ],
+                      },
+                    note: { type: string, maxLength: 500 },
+                  },
+              }
+            example: { amount: "2500.00", note: Bank transfer received }
       responses:
-        '200': { description: Allocation result, content: { application/json: { schema: { type: object, additionalProperties: true }, example: { invoiceId: 2c86a079-4356-4d88-8fb4-c1b3971f1a9e, status: ISSUED, allocated: '2500.00', balanceDue: '1500.00', totalOutstanding: '4000.00' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Allocation result,
+            content:
+              {
+                application/json:
+                  {
+                    schema: { type: object, additionalProperties: true },
+                    example:
+                      {
+                        invoiceId: 2c86a079-4356-4d88-8fb4-c1b3971f1a9e,
+                        status: ISSUED,
+                        allocated: "2500.00",
+                        balanceDue: "1500.00",
+                        totalOutstanding: "4000.00",
+                      },
+                  },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/public/invoices/{invoiceId}:
     get:
       tags: [Invoices and credit]
@@ -740,8 +1393,38 @@ paths:
       parameters:
         - { name: invoiceId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Public invoice, content: { application/json: { schema: { type: object, additionalProperties: true }, example: { id: 2c86a079-4356-4d88-8fb4-c1b3971f1a9e, number: INV-2026-0004, status: ISSUED, storeName: Ada Market, currency: NGN, customerName: Ade Buyer, total: '4000.00', amountPaid: '0.00', balanceDue: '4000.00', isPayable: true, bankDetails: { bankName: Example Bank, accountName: Ada Market, accountNumber: '0123456789' }, lineItems: [] } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "200":
+          {
+            description: Public invoice,
+            content:
+              {
+                application/json:
+                  {
+                    schema: { type: object, additionalProperties: true },
+                    example:
+                      {
+                        id: 2c86a079-4356-4d88-8fb4-c1b3971f1a9e,
+                        number: INV-2026-0004,
+                        status: ISSUED,
+                        storeName: Ada Market,
+                        currency: NGN,
+                        customerName: Ade Buyer,
+                        total: "4000.00",
+                        amountPaid: "0.00",
+                        balanceDue: "4000.00",
+                        isPayable: true,
+                        bankDetails:
+                          {
+                            bankName: Example Bank,
+                            accountName: Ada Market,
+                            accountNumber: "0123456789",
+                          },
+                        lineItems: [],
+                      },
+                  },
+              },
+          }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/dashboard/invoices/{invoiceId}/enable-link:
     post:
       tags: [Invoices and credit]
@@ -752,11 +1435,15 @@ paths:
       parameters:
         - { name: invoiceId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Invoice link enabled, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Invoice link enabled,
+            content: { application/json: { schema: { type: object, additionalProperties: true } } },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/invoices/{invoiceId}/disable-link:
     post:
       tags: [Invoices and credit]
@@ -767,11 +1454,15 @@ paths:
       parameters:
         - { name: invoiceId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Invoice link disabled, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Invoice link disabled,
+            content: { application/json: { schema: { type: object, additionalProperties: true } } },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/customers/{customerId}/credits/repayments:
     post:
       tags: [Invoices and credit]
@@ -785,15 +1476,36 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [amount], properties: { amount: { oneOf: [{ type: number, exclusiveMinimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,2})?$' }] }, note: { type: string, maxLength: 500 } } }
-            example: { amount: '3000.00', note: Cash repayment received }
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [amount],
+                properties:
+                  {
+                    amount:
+                      {
+                        oneOf:
+                          [
+                            { type: number, exclusiveMinimum: 0 },
+                            { type: string, pattern: '^\d+(\.\d{1,2})?$' },
+                          ],
+                      },
+                    note: { type: string, maxLength: 500 },
+                  },
+              }
+            example: { amount: "3000.00", note: Cash repayment received }
       responses:
-        '200': { description: Repayment allocations, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "200":
+          {
+            description: Repayment allocations,
+            content: { application/json: { schema: { type: object, additionalProperties: true } } },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/subscriptions/checkout:
     post:
       tags: [Subscription billing]
@@ -805,15 +1517,43 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/TierRequest' }
+            schema: { $ref: "#/components/schemas/TierRequest" }
             example: { tier: PRO }
       responses:
-        '201': { description: Paystack authorization URL, content: { application/json: { schema: { type: object, required: [reference, authorizationUrl, amount, tier], properties: { reference: { type: string }, authorizationUrl: { type: string, format: uri }, amount: { type: string }, tier: { $ref: '#/components/schemas/Tier' } } }, example: { reference: sub_0123456789abcdef0123456789abcdef, authorizationUrl: 'https://checkout.paystack.com/example', amount: '15000.00', tier: PRO } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '502': { $ref: '#/components/responses/ProviderError' }
+        "201":
+          {
+            description: Paystack authorization URL,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        required: [reference, authorizationUrl, amount, tier],
+                        properties:
+                          {
+                            reference: { type: string },
+                            authorizationUrl: { type: string, format: uri },
+                            amount: { type: string },
+                            tier: { $ref: "#/components/schemas/Tier" },
+                          },
+                      },
+                    example:
+                      {
+                        reference: sub_0123456789abcdef0123456789abcdef,
+                        authorizationUrl: "https://checkout.paystack.com/example",
+                        amount: "15000.00",
+                        tier: PRO,
+                      },
+                  },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502": { $ref: "#/components/responses/ProviderError" }
   /api/dashboard/subscriptions/upgrade:
     post:
       tags: [Subscription billing]
@@ -825,14 +1565,32 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/TierRequest' }
+            schema: { $ref: "#/components/schemas/TierRequest" }
             example: { tier: ENTERPRISE }
       responses:
-        '201': { description: Prorated upgrade checkout, content: { application/json: { schema: { type: object, additionalProperties: true }, example: { reference: upg_0123456789abcdef0123456789abcdef, authorizationUrl: 'https://checkout.paystack.com/example', proratedAmount: '7500.00', tier: ENTERPRISE, effectiveImmediately: true } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        "201":
+          {
+            description: Prorated upgrade checkout,
+            content:
+              {
+                application/json:
+                  {
+                    schema: { type: object, additionalProperties: true },
+                    example:
+                      {
+                        reference: upg_0123456789abcdef0123456789abcdef,
+                        authorizationUrl: "https://checkout.paystack.com/example",
+                        proratedAmount: "7500.00",
+                        tier: ENTERPRISE,
+                        effectiveImmediately: true,
+                      },
+                  },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/dashboard/subscriptions/payments:
     get:
       tags: [Subscription billing]
@@ -840,9 +1598,48 @@ paths:
       operationId: listSubscriptionPayments
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Billing history, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/SubscriptionPayment' } } } }, example: { items: [{ id: 9d833e11-9d85-43d3-abef-e7167765e489, tier: PRO, kind: SUBSCRIPTION, status: SUCCESS, reference: sub_0123456789abcdef0123456789abcdef, amount: '15000.00', paidAt: '2026-11-23T10:00:00.000Z', createdAt: '2026-11-23T09:55:00.000Z', orphanReason: null }] } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        "200":
+          {
+            description: Billing history,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        required: [items],
+                        properties:
+                          {
+                            items:
+                              {
+                                type: array,
+                                items: { $ref: "#/components/schemas/SubscriptionPayment" },
+                              },
+                          },
+                      },
+                    example:
+                      {
+                        items:
+                          [
+                            {
+                              id: 9d833e11-9d85-43d3-abef-e7167765e489,
+                              tier: PRO,
+                              kind: SUBSCRIPTION,
+                              status: SUCCESS,
+                              reference: sub_0123456789abcdef0123456789abcdef,
+                              amount: "15000.00",
+                              paidAt: "2026-11-23T10:00:00.000Z",
+                              createdAt: "2026-11-23T09:55:00.000Z",
+                              orphanReason: null,
+                            },
+                          ],
+                      },
+                  },
+              },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/dashboard/subscriptions/payments/{paymentId}:
     get:
       tags: [Subscription billing]
@@ -852,10 +1649,17 @@ paths:
       parameters:
         - { name: paymentId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Payment record, content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionPayment' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "200":
+          {
+            description: Payment record,
+            content:
+              {
+                application/json: { schema: { $ref: "#/components/schemas/SubscriptionPayment" } },
+              },
+          }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/webhooks/paystack-subscriptions:
     post:
       tags: [Payment webhooks]
@@ -868,12 +1672,43 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SubscriptionWebhook' }
-            example: { event: charge.success, data: { id: 'evt_98765', reference: upg_0123456789abcdef0123456789abcdef, status: success, amount: 750000 } }
+            schema: { $ref: "#/components/schemas/SubscriptionWebhook" }
+            example:
+              {
+                event: charge.success,
+                data:
+                  {
+                    id: "evt_98765",
+                    reference: upg_0123456789abcdef0123456789abcdef,
+                    status: success,
+                    amount: 750000,
+                  },
+              }
       responses:
-        '200': { description: Accepted, content: { application/json: { schema: { type: object, required: [accepted], properties: { accepted: { type: boolean, const: true } } }, example: { accepted: true } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { description: Invalid signature, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        "200":
+          {
+            description: Accepted,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: object,
+                        required: [accepted],
+                        properties: { accepted: { type: boolean, const: true } },
+                      },
+                    example: { accepted: true },
+                  },
+              },
+          }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401":
+          {
+            description: Invalid signature,
+            content:
+              { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+          }
 components:
   securitySchemes:
     BearerAuth:
@@ -882,20 +1717,46 @@ components:
       bearerFormat: JWT
       description: Merchant access token; tenant identity and permissions are checked on dashboard routes.
   schemas:
+    MarketplaceCommissionSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [feePayer]
+      properties:
+        feePayer:
+          {
+            type: string,
+            enum: [MERCHANT, CUSTOMER],
+            description: Whether the merchant absorbs the Brikoh commission from their share or the customer pays it as an added checkout fee.,
+          }
+    MarketplaceCommissionSettings:
+      type: object
+      required:
+        [feePayer, rateBasisPoints, commissionBase, deliveryIncludedInCommissionBase, appliesTo]
+      properties:
+        feePayer: { type: string, enum: [MERCHANT, CUSTOMER] }
+        rateBasisPoints: { type: integer, example: 500 }
+        commissionBase: { type: string, const: DISCOUNTED_PRODUCT_SUBTOTAL }
+        deliveryIncludedInCommissionBase: { type: boolean, const: false }
+        appliesTo: { type: string, const: FLUTTERWAVE_CHECKOUT }
     BranchInput:
       type: object
       additionalProperties: false
       required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
-        address: { type: [string, 'null'], maxLength: 500, description: Full pickup street address used as Shipbubble origin when this branch is default. }
+        address:
+          {
+            type: [string, "null"],
+            maxLength: 500,
+            description: Full pickup street address used as Shipbubble origin when this branch is default.,
+          }
     BranchUpdate:
       type: object
       additionalProperties: false
       minProperties: 1
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
-        address: { type: [string, 'null'], maxLength: 500 }
+        address: { type: [string, "null"], maxLength: 500 }
     Branch:
       type: object
       required: [id, storeId, name, address, isDefault, createdAt, updatedAt]
@@ -903,7 +1764,7 @@ components:
         id: { type: string, format: uuid }
         storeId: { type: string, format: uuid }
         name: { type: string }
-        address: { type: [string, 'null'] }
+        address: { type: [string, "null"] }
         isDefault: { type: boolean }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -913,7 +1774,12 @@ components:
       properties:
         categories:
           type: array
-          items: { type: object, required: [id, name], properties: { id: { type: integer }, name: { type: string } } }
+          items:
+            {
+              type: object,
+              required: [id, name],
+              properties: { id: { type: integer }, name: { type: string } },
+            }
         packageSizes:
           type: array
           items:
@@ -930,12 +1796,28 @@ components:
     ShipbubbleReadyProductInput:
       type: object
       additionalProperties: false
-      required: [name, price, initialStock, shippingWeightKg, shipbubbleCategoryId, shipbubbleBoxSizeId]
+      required:
+        [name, price, initialStock, shippingWeightKg, shipbubbleCategoryId, shipbubbleBoxSizeId]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        price: { oneOf: [{ type: number, exclusiveMinimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,2})?$' }] }
-        initialStock: { type: integer, minimum: 1, maximum: 1000000, description: For variant-less products. }
-        shippingWeightKg: { oneOf: [{ type: number, exclusiveMinimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,3})?$' }] }
+        price:
+          {
+            oneOf:
+              [
+                { type: number, exclusiveMinimum: 0 },
+                { type: string, pattern: '^\d+(\.\d{1,2})?$' },
+              ],
+          }
+        initialStock:
+          { type: integer, minimum: 1, maximum: 1000000, description: For variant-less products. }
+        shippingWeightKg:
+          {
+            oneOf:
+              [
+                { type: number, exclusiveMinimum: 0 },
+                { type: string, pattern: '^\d+(\.\d{1,3})?$' },
+              ],
+          }
         shipbubbleCategoryId: { type: integer, minimum: 1 }
         shipbubbleBoxSizeId: { type: integer, minimum: 1 }
     ProductShippingDetailsUpdate:
@@ -944,9 +1826,18 @@ components:
       minProperties: 1
       description: Set shipbubbleCategoryId and shipbubbleBoxSizeId together, or set both to null to disable Shipbubble shipping for this product.
       properties:
-        shippingWeightKg: { oneOf: [{ type: number, exclusiveMinimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,3})?$' }, { type: 'null' }], description: Product weight in kilograms; cannot exceed the selected package's maximum weight. }
-        shipbubbleCategoryId: { type: [integer, 'null'], minimum: 1 }
-        shipbubbleBoxSizeId: { type: [integer, 'null'], minimum: 1 }
+        shippingWeightKg:
+          {
+            oneOf:
+              [
+                { type: number, exclusiveMinimum: 0 },
+                { type: string, pattern: '^\d+(\.\d{1,3})?$' },
+                { type: "null" },
+              ],
+            description: Product weight in kilograms; cannot exceed the selected package's maximum weight.,
+          }
+        shipbubbleCategoryId: { type: [integer, "null"], minimum: 1 }
+        shipbubbleBoxSizeId: { type: [integer, "null"], minimum: 1 }
     DeliveryOptionInput:
       type: object
       additionalProperties: false
@@ -955,14 +1846,14 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         kind: { type: string, enum: [PICKUP, DELIVERY] }
         provider: { type: string, enum: [MANUAL] }
-        description: { type: [string, 'null'], maxLength: 500 }
+        description: { type: [string, "null"], maxLength: 500 }
         baseFee: { type: string, pattern: '^\d+(\.\d{1,2})?$' }
         isActive: { type: boolean }
         sortOrder: { type: integer, minimum: 0 }
-        pickupLocationId: { type: [string, 'null'], format: uuid }
-        pickupAddressText: { type: [string, 'null'], maxLength: 500 }
-        pickupInstructions: { type: [string, 'null'], maxLength: 1000 }
-        pickupHours: { type: [string, 'null'], maxLength: 200 }
+        pickupLocationId: { type: [string, "null"], format: uuid }
+        pickupAddressText: { type: [string, "null"], maxLength: 500 }
+        pickupInstructions: { type: [string, "null"], maxLength: 1000 }
+        pickupHours: { type: [string, "null"], maxLength: 200 }
     DeliveryOptionUpdate:
       type: object
       additionalProperties: false
@@ -970,35 +1861,86 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         kind: { type: string, enum: [PICKUP, DELIVERY] }
-        description: { type: [string, 'null'], maxLength: 500 }
+        description: { type: [string, "null"], maxLength: 500 }
         baseFee: { type: string, pattern: '^\d+(\.\d{1,2})?$' }
         isActive: { type: boolean }
         sortOrder: { type: integer, minimum: 0 }
-        pickupLocationId: { type: [string, 'null'], format: uuid }
-        pickupAddressText: { type: [string, 'null'], maxLength: 500 }
-        pickupInstructions: { type: [string, 'null'], maxLength: 1000 }
-        pickupHours: { type: [string, 'null'], maxLength: 200 }
+        pickupLocationId: { type: [string, "null"], format: uuid }
+        pickupAddressText: { type: [string, "null"], maxLength: 500 }
+        pickupInstructions: { type: [string, "null"], maxLength: 1000 }
+        pickupHours: { type: [string, "null"], maxLength: 200 }
     DeliveryOption:
       allOf:
-        - { $ref: '#/components/schemas/DeliveryOptionInput' }
+        - { $ref: "#/components/schemas/DeliveryOptionInput" }
         - type: object
           required: [id, baseFee, isActive, pickupLocation, createdAt, updatedAt]
           properties:
             id: { type: string, format: uuid }
             baseFee: { type: string }
             isActive: { type: boolean }
-            pickupLocation: { oneOf: [{ type: object, required: [id, name, address], properties: { id: { type: string, format: uuid }, name: { type: string }, address: { type: [string, 'null'] } } }, { type: 'null' }] }
-            pickupInstructions: { type: [string, 'null'], maxLength: 1000 }
-            pickupHours: { type: [string, 'null'], maxLength: 200 }
+            pickupLocation:
+              {
+                oneOf:
+                  [
+                    {
+                      type: object,
+                      required: [id, name, address],
+                      properties:
+                        {
+                          id: { type: string, format: uuid },
+                          name: { type: string },
+                          address: { type: [string, "null"] },
+                        },
+                    },
+                    { type: "null" },
+                  ],
+              }
+            pickupInstructions: { type: [string, "null"], maxLength: 1000 }
+            pickupHours: { type: [string, "null"], maxLength: 200 }
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
     ShipbubbleRatesRequest:
       type: object
       additionalProperties: false
-      required: [customer, items, deliveryOptionId, deliveryAddress, deliveryCity, deliveryState, deliveryPhone]
+      required:
+        [
+          customer,
+          items,
+          deliveryOptionId,
+          deliveryAddress,
+          deliveryCity,
+          deliveryState,
+          deliveryPhone,
+        ]
       properties:
-        customer: { type: object, required: [name, email], properties: { name: { type: string }, email: { type: string, format: email }, phone: { type: string } } }
-        items: { type: array, minItems: 1, maxItems: 50, items: { type: object, required: [productId, quantity], properties: { productId: { type: string }, variantId: { type: string }, quantity: { type: integer, minimum: 1, maximum: 9999 } } } }
+        customer:
+          {
+            type: object,
+            required: [name, email],
+            properties:
+              {
+                name: { type: string },
+                email: { type: string, format: email },
+                phone: { type: string },
+              },
+          }
+        items:
+          {
+            type: array,
+            minItems: 1,
+            maxItems: 50,
+            items:
+              {
+                type: object,
+                required: [productId, quantity],
+                properties:
+                  {
+                    productId: { type: string },
+                    variantId: { type: string },
+                    quantity: { type: integer, minimum: 1, maximum: 9999 },
+                  },
+              },
+          }
         deliveryOptionId: { type: string, enum: [shipbubble] }
         deliveryAddress: { type: string, minLength: 1, maxLength: 500 }
         deliveryCity: { type: string, minLength: 1, maxLength: 120 }
@@ -1025,33 +1967,75 @@ components:
               fee: { type: string, description: Customer-facing delivery amount in NGN }
               providerFee: { type: string, description: Provider-reported shipping amount }
               currency: { type: string }
-              serviceType: { type: [string, 'null'] }
-              deliveryEta: { type: [string, 'null'] }
-              deliveryEtaTime: { type: [string, 'null'] }
-              trackingLevel: { type: [number, 'null'] }
-              imageUrl: { type: [string, 'null'] }
+              serviceType: { type: [string, "null"] }
+              deliveryEta: { type: [string, "null"] }
+              deliveryEtaTime: { type: [string, "null"] }
+              trackingLevel: { type: [number, "null"] }
+              imageUrl: { type: [string, "null"] }
     FulfillmentUpdate:
       type: object
       additionalProperties: false
       required: [status]
       properties:
-        status: { type: string, enum: [ORDER_RECEIVED, CONFIRMED, PREPARING, READY_FOR_DISPATCH, DISPATCHED, DELIVERED, DELIVERY_FAILED, READY_FOR_PICKUP, COLLECTED, CANCELLED] }
-        courierName: { type: [string, 'null'], maxLength: 200 }
-        courierPhone: { type: [string, 'null'], maxLength: 30 }
-        shipmentReference: { type: [string, 'null'], maxLength: 200 }
-        trackingUrl: { type: [string, 'null'], format: uri }
-        note: { type: [string, 'null'], maxLength: 500 }
+        status:
+          {
+            type: string,
+            enum:
+              [
+                ORDER_RECEIVED,
+                CONFIRMED,
+                PREPARING,
+                READY_FOR_DISPATCH,
+                DISPATCHED,
+                DELIVERED,
+                DELIVERY_FAILED,
+                READY_FOR_PICKUP,
+                COLLECTED,
+                CANCELLED,
+              ],
+          }
+        courierName: { type: [string, "null"], maxLength: 200 }
+        courierPhone: { type: [string, "null"], maxLength: 30 }
+        shipmentReference: { type: [string, "null"], maxLength: 200 }
+        trackingUrl: { type: [string, "null"], format: uri }
+        note: { type: [string, "null"], maxLength: 500 }
     FulfillmentView:
       type: object
-      required: [status, provider, packageSize, courierName, courierPhone, shipmentReference, trackingUrl, events]
+      required:
+        [
+          status,
+          provider,
+          packageSize,
+          courierName,
+          courierPhone,
+          shipmentReference,
+          trackingUrl,
+          events,
+        ]
       properties:
-        status: { type: string, enum: [ORDER_RECEIVED, CONFIRMED, PREPARING, READY_FOR_DISPATCH, DISPATCHED, DELIVERED, DELIVERY_FAILED, READY_FOR_PICKUP, COLLECTED, CANCELLED] }
-        provider: { type: [string, 'null'] }
-        packageSize: { type: [string, 'null'] }
-        courierName: { type: [string, 'null'] }
-        courierPhone: { type: [string, 'null'] }
-        shipmentReference: { type: [string, 'null'] }
-        trackingUrl: { type: [string, 'null'], format: uri }
+        status:
+          {
+            type: string,
+            enum:
+              [
+                ORDER_RECEIVED,
+                CONFIRMED,
+                PREPARING,
+                READY_FOR_DISPATCH,
+                DISPATCHED,
+                DELIVERED,
+                DELIVERY_FAILED,
+                READY_FOR_PICKUP,
+                COLLECTED,
+                CANCELLED,
+              ],
+          }
+        provider: { type: [string, "null"] }
+        packageSize: { type: [string, "null"] }
+        courierName: { type: [string, "null"] }
+        courierPhone: { type: [string, "null"] }
+        shipmentReference: { type: [string, "null"] }
+        trackingUrl: { type: [string, "null"], format: uri }
         events: { type: array, items: { type: object, additionalProperties: true } }
     ShipbubbleBooking:
       type: object
@@ -1064,27 +2048,34 @@ components:
         order_id: { type: string }
         status: { type: string }
         date: { type: string }
-        courier: { type: [object, 'null'], properties: { name: { type: string }, phone: { type: string }, tracking_code: { type: string } } }
-        tracking_url: { type: [string, 'null'], format: uri }
-        waybill_document: { type: [string, 'null'], format: uri }
+        courier:
+          {
+            type: [object, "null"],
+            properties:
+              { name: { type: string }, phone: { type: string }, tracking_code: { type: string } },
+          }
+        tracking_url: { type: [string, "null"], format: uri }
+        waybill_document: { type: [string, "null"], format: uri }
     MerchantPaymentAccountInput:
       type: object
       additionalProperties: false
       required: [bankCode, accountNumber]
       properties:
-        bankCode: { type: string, minLength: 2, maxLength: 32, description: Flutterwave NG bank code }
+        bankCode:
+          { type: string, minLength: 2, maxLength: 32, description: Flutterwave NG bank code }
         accountNumber: { type: string, pattern: '^\d{10}$', writeOnly: true }
     MerchantPaymentAccount:
       type: object
       required: [configured, status]
       properties:
         configured: { type: boolean }
-        status: { type: [string, 'null'], enum: [CREATING, ACTIVE, FAILED, UNKNOWN, SUSPENDED, 'null'] }
+        status:
+          { type: [string, "null"], enum: [CREATING, ACTIVE, FAILED, UNKNOWN, SUSPENDED, "null"] }
         bankName: { type: string }
         accountName: { type: string }
-        accountNumberMasked: { type: string, example: '••••6789' }
-        verifiedAt: { type: [string, 'null'], format: date-time }
-        activatedAt: { type: [string, 'null'], format: date-time }
+        accountNumberMasked: { type: string, example: "••••6789" }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        activatedAt: { type: [string, "null"], format: date-time }
         updatedAt: { type: string, format: date-time }
     Settlement:
       type: object
@@ -1095,19 +2086,63 @@ components:
         total: { type: string }
         currency: { type: string }
         transactionStatus: { type: string, enum: [success, failed, pending] }
-        paidAt: { type: [string, 'null'], format: date-time }
-        settlement: { type: object, required: [status, settledAt, detail], properties: { status: { type: string, enum: [NOT_STARTED, PENDING, PARTIALLY_SETTLED, SETTLED, FAILED, UNKNOWN] }, settledAt: { type: [string, 'null'], format: date-time }, detail: { type: string } } }
+        paidAt: { type: [string, "null"], format: date-time }
+        settlement:
+          {
+            type: object,
+            required: [status, settledAt, detail],
+            properties:
+              {
+                status:
+                  {
+                    type: string,
+                    enum: [NOT_STARTED, PENDING, PARTIALLY_SETTLED, SETTLED, FAILED, UNKNOWN],
+                  },
+                settledAt: { type: [string, "null"], format: date-time },
+                detail: { type: string },
+              },
+          }
     CheckoutRequest:
       type: object
       additionalProperties: false
       required: [customer, items]
       properties:
-        customer: { type: object, required: [name, email], properties: { name: { type: string, maxLength: 200 }, email: { type: string, format: email }, phone: { type: string, maxLength: 30 } } }
-        items: { type: array, minItems: 1, maxItems: 50, items: { type: object, required: [productId, quantity], properties: { productId: { type: string }, variantId: { type: string }, quantity: { type: integer, minimum: 1, maximum: 9999 } } } }
-        discountCode: { type: string, minLength: 3, maxLength: 40, pattern: '^[A-Za-z0-9-]+$' }
+        customer:
+          {
+            type: object,
+            required: [name, email],
+            properties:
+              {
+                name: { type: string, maxLength: 200 },
+                email: { type: string, format: email },
+                phone: { type: string, maxLength: 30 },
+              },
+          }
+        items:
+          {
+            type: array,
+            minItems: 1,
+            maxItems: 50,
+            items:
+              {
+                type: object,
+                required: [productId, quantity],
+                properties:
+                  {
+                    productId: { type: string },
+                    variantId: { type: string },
+                    quantity: { type: integer, minimum: 1, maximum: 9999 },
+                  },
+              },
+          }
+        discountCode: { type: string, minLength: 3, maxLength: 40, pattern: "^[A-Za-z0-9-]+$" }
         paymentMethod: { type: string, enum: [flutterwave, bank_transfer], default: flutterwave }
         origin: { type: string, enum: [DIRECT, SOCIAL, MARKETPLACE, REFERRAL] }
-        deliveryOptionId: { oneOf: [{ type: string, format: uuid }, { type: string, enum: [shipbubble] }], description: "Use 'shipbubble' for Brikoh's automatic Shipbubble delivery option." }
+        deliveryOptionId:
+          {
+            oneOf: [{ type: string, format: uuid }, { type: string, enum: [shipbubble] }],
+            description: "Use 'shipbubble' for Brikoh's automatic Shipbubble delivery option.",
+          }
         shipbubbleQuoteId: { type: string, format: uuid }
         shipbubbleCourierId: { type: string }
         shipbubbleServiceCode: { type: string }
@@ -1120,49 +2155,158 @@ components:
       type: object
       required: [order, payment]
       properties:
-        order: { type: object, required: [id, orderNumber, total, discountAmount, discountId, status], properties: { id: { type: string, format: uuid }, orderNumber: { type: string }, total: { type: string }, discountAmount: { type: string }, discountId: { type: [string, 'null'] }, status: { type: string, enum: [PENDING] }, delivery: { oneOf: [{ $ref: '#/components/schemas/CheckoutDelivery' }, { type: 'null' }] } } }
-        payment: { type: object, required: [provider, reference, redirectUrl], properties: { provider: { type: string, enum: [flutterwave, bank_transfer] }, reference: { type: string }, redirectUrl: { type: string, description: Empty for bank transfer; hosted URL for Flutterwave. }, bankDetails: { type: object, properties: { bankName: { type: string }, accountName: { type: string }, accountNumber: { type: string }, reference: { type: string } } } } }
+        order:
+          {
+            type: object,
+            required:
+              [
+                id,
+                orderNumber,
+                total,
+                brikohFee,
+                brikohFeePayer,
+                discountAmount,
+                discountId,
+                status,
+              ],
+            properties:
+              {
+                id: { type: string, format: uuid },
+                orderNumber: { type: string },
+                total:
+                  {
+                    type: string,
+                    description: Includes brikohFee when brikohFeePayer is CUSTOMER.,
+                  },
+                brikohFee:
+                  {
+                    type: string,
+                    description: Brikoh's 5% fee on discounted product subtotal; excludes delivery.,
+                  },
+                brikohFeePayer:
+                  {
+                    type: [string, "null"],
+                    enum: [MERCHANT, CUSTOMER, null],
+                    description: Null for bank transfer checkout.,
+                  },
+                discountAmount: { type: string },
+                discountId: { type: [string, "null"] },
+                status: { type: string, enum: [PENDING] },
+                delivery:
+                  { oneOf: [{ $ref: "#/components/schemas/CheckoutDelivery" }, { type: "null" }] },
+              },
+          }
+        payment:
+          {
+            type: object,
+            required: [provider, reference, redirectUrl],
+            properties:
+              {
+                provider: { type: string, enum: [flutterwave, bank_transfer] },
+                reference: { type: string },
+                redirectUrl:
+                  {
+                    type: string,
+                    description: Empty for bank transfer; hosted URL for Flutterwave.,
+                  },
+                bankDetails:
+                  {
+                    type: object,
+                    properties:
+                      {
+                        bankName: { type: string },
+                        accountName: { type: string },
+                        accountNumber: { type: string },
+                        reference: { type: string },
+                      },
+                  },
+              },
+          }
     PosSaleRequest:
       type: object
       additionalProperties: false
       required: [items, paymentMethod]
       properties:
-        items: { type: array, minItems: 1, maxItems: 50, items: { type: object, required: [productId, quantity], properties: { productId: { type: string }, variantId: { type: string }, quantity: { type: integer, minimum: 1, maximum: 9999 } } } }
+        items:
+          {
+            type: array,
+            minItems: 1,
+            maxItems: 50,
+            items:
+              {
+                type: object,
+                required: [productId, quantity],
+                properties:
+                  {
+                    productId: { type: string },
+                    variantId: { type: string },
+                    quantity: { type: integer, minimum: 1, maximum: 9999 },
+                  },
+              },
+          }
         branchId: { type: string, format: uuid }
         customerId: { type: string, format: uuid }
         paymentMethod: { type: string, enum: [CASH, TRANSFER, CREDIT, CARD] }
         discountId: { type: string, format: uuid }
         discountCode: { type: string, maxLength: 40 }
-        amountPaid: { oneOf: [{ type: number, minimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,2})?$' }] }
+        amountPaid:
+          { oneOf: [{ type: number, minimum: 0 }, { type: string, pattern: '^\d+(\.\d{1,2})?$' }] }
         email: { type: string, format: email }
     PublicOrderPayment:
       type: object
       required: [id, status, paymentProvider, paymentReference, bankDetails, delivery]
       properties:
         id: { type: string, format: uuid }
-        status: { type: string, enum: [PENDING, AWAITING_PAYMENT, PAID, SHIPPED, CANCELLED, REFUNDED, FAILED] }
-        paymentProvider: { type: [string, 'null'] }
-        paymentReference: { type: [string, 'null'] }
-        bankDetails: { type: [object, 'null'], additionalProperties: true }
-        delivery: { oneOf: [{ $ref: '#/components/schemas/CheckoutDelivery' }, { type: 'null' }] }
+        status:
+          {
+            type: string,
+            enum: [PENDING, AWAITING_PAYMENT, PAID, SHIPPED, CANCELLED, REFUNDED, FAILED],
+          }
+        paymentProvider: { type: [string, "null"] }
+        paymentReference: { type: [string, "null"] }
+        bankDetails: { type: [object, "null"], additionalProperties: true }
+        delivery: { oneOf: [{ $ref: "#/components/schemas/CheckoutDelivery" }, { type: "null" }] }
     CheckoutDelivery:
       type: object
-      required: [kind, optionName, fee, provider, courierName, pickupAddress, pickupInstructions, pickupHours]
+      required:
+        [
+          kind,
+          optionName,
+          fee,
+          provider,
+          courierName,
+          pickupAddress,
+          pickupInstructions,
+          pickupHours,
+        ]
       properties:
         kind: { type: string, enum: [PICKUP, DELIVERY] }
         optionName: { type: string }
         fee: { type: string }
         provider: { type: string, enum: [manual, shipbubble] }
-        courierName: { type: [string, 'null'] }
-        pickupAddress: { type: [string, 'null'] }
-        pickupInstructions: { type: [string, 'null'] }
-        pickupHours: { type: [string, 'null'] }
+        courierName: { type: [string, "null"] }
+        pickupAddress: { type: [string, "null"] }
+        pickupInstructions: { type: [string, "null"] }
+        pickupHours: { type: [string, "null"] }
     WalletOverview:
       type: object
       required: [wallet, recentEntries]
       properties:
-        wallet: { type: object, required: [currency, available, pending, withdrawn, totalCredits], properties: { currency: { type: string }, available: { type: string }, pending: { type: string }, withdrawn: { type: string }, totalCredits: { type: string } } }
-        recentEntries: { type: array, maxItems: 25, items: { $ref: '#/components/schemas/WalletEntry' } }
+        wallet:
+          {
+            type: object,
+            required: [currency, available, pending, withdrawn, totalCredits],
+            properties:
+              {
+                currency: { type: string },
+                available: { type: string },
+                pending: { type: string },
+                withdrawn: { type: string },
+                totalCredits: { type: string },
+              },
+          }
+        recentEntries:
+          { type: array, maxItems: 25, items: { $ref: "#/components/schemas/WalletEntry" } }
     WalletEntry:
       type: object
       required: [id, type, source, amount, balanceAfter, orderId, payoutId, createdAt]
@@ -1172,8 +2316,8 @@ components:
         source: { type: string, enum: [ORDER_PAYMENT, WITHDRAWAL, WITHDRAWAL_REVERSAL, ADJUSTMENT] }
         amount: { type: string }
         balanceAfter: { type: string }
-        orderId: { type: [string, 'null'], format: uuid }
-        payoutId: { type: [string, 'null'], format: uuid }
+        orderId: { type: [string, "null"], format: uuid }
+        payoutId: { type: [string, "null"], format: uuid }
         createdAt: { type: string, format: date-time }
     BankAccount:
       type: object
@@ -1191,7 +2335,11 @@ components:
       additionalProperties: false
       required: [accountNumber, bankName, bankCode]
       properties:
-        accountName: { type: string, description: Optional name checked against Paystack's resolved account name. }
+        accountName:
+          {
+            type: string,
+            description: Optional name checked against Paystack's resolved account name.,
+          }
         accountNumber: { type: string, pattern: '^\d{10}$' }
         bankName: { type: string, minLength: 1 }
         bankCode: { type: string, pattern: '^\d{3}$' }
@@ -1205,20 +2353,59 @@ components:
         amount: { type: string }
         status: { type: string, enum: [REQUESTED, PROCESSING, SUCCESS, FAILED] }
         createdAt: { type: string, format: date-time }
-        processedAt: { type: [string, 'null'], format: date-time }
-        bankAccount: { type: object, required: [id, maskedAccountNumber, bankName, accountName], properties: { id: { type: string, format: uuid }, maskedAccountNumber: { type: [string, 'null'] }, bankName: { type: string }, accountName: { type: string } } }
+        processedAt: { type: [string, "null"], format: date-time }
+        bankAccount:
+          {
+            type: object,
+            required: [id, maskedAccountNumber, bankName, accountName],
+            properties:
+              {
+                id: { type: string, format: uuid },
+                maskedAccountNumber: { type: [string, "null"] },
+                bankName: { type: string },
+                accountName: { type: string },
+              },
+          }
     FlutterwaveWebhook:
       type: object
       required: [event, data]
       properties:
         event: { type: string }
-        data: { type: object, required: [id, tx_ref], properties: { id: { oneOf: [{ type: string }, { type: integer }] }, tx_ref: { type: string }, status: { type: string }, amount: { oneOf: [{ type: string }, { type: number }] }, currency: { type: string }, app_fee: { oneOf: [{ type: string }, { type: number }] } }, additionalProperties: true }
+        data:
+          {
+            type: object,
+            required: [id, tx_ref],
+            properties:
+              {
+                id: { oneOf: [{ type: string }, { type: integer }] },
+                tx_ref: { type: string },
+                status: { type: string },
+                amount: { oneOf: [{ type: string }, { type: number }] },
+                currency: { type: string },
+                app_fee: { oneOf: [{ type: string }, { type: number }] },
+              },
+            additionalProperties: true,
+          }
     PaystackWebhook:
       type: object
       required: [event, data]
       properties:
-        event: { type: string, enum: [charge.success, charge.failed, transfer.success, transfer.failed] }
-        data: { type: object, required: [id, reference], properties: { id: { type: string, description: Event ID used for deduplication. }, reference: { type: string, description: Order ord_ reference or withdrawal wd_ reference. }, status: { type: string }, transfer_code: { type: string }, fee: { type: number } } }
+        event:
+          { type: string, enum: [charge.success, charge.failed, transfer.success, transfer.failed] }
+        data:
+          {
+            type: object,
+            required: [id, reference],
+            properties:
+              {
+                id: { type: string, description: Event ID used for deduplication. },
+                reference:
+                  { type: string, description: Order ord_ reference or withdrawal wd_ reference. },
+                status: { type: string },
+                transfer_code: { type: string },
+                fee: { type: number },
+              },
+          }
     Tier:
       type: string
       enum: [STARTER, PRO, ENTERPRISE]
@@ -1227,67 +2414,107 @@ components:
       additionalProperties: false
       required: [tier]
       properties:
-        tier: { $ref: '#/components/schemas/Tier' }
+        tier: { $ref: "#/components/schemas/Tier" }
     SubscriptionPayment:
       type: object
       required: [id, tier, kind, status, reference, amount, paidAt, createdAt, orphanReason]
       properties:
         id: { type: string, format: uuid }
-        tier: { $ref: '#/components/schemas/Tier' }
+        tier: { $ref: "#/components/schemas/Tier" }
         kind: { type: string, enum: [SUBSCRIPTION, UPGRADE] }
         status: { type: string, enum: [PENDING, SUCCESS, FAILED, ORPHANED] }
         reference: { type: string }
         amount: { type: string }
-        providerRef: { type: [string, 'null'] }
-        paidAt: { type: [string, 'null'], format: date-time }
+        providerRef: { type: [string, "null"] }
+        paidAt: { type: [string, "null"], format: date-time }
         createdAt: { type: string, format: date-time }
-        orphanReason: { type: [string, 'null'] }
+        orphanReason: { type: [string, "null"] }
     SubscriptionWebhook:
       type: object
       required: [event, data]
       properties:
         event: { type: string }
-        data: { type: object, required: [id], properties: { id: { type: string }, reference: { type: string }, status: { type: string }, amount: { type: integer, description: Paystack amount in kobo. }, plan: { type: object, properties: { plan_code: { type: string } } }, subscription: { type: object, properties: { subscription_code: { type: string }, email_token: { type: string }, status: { type: string } } }, subscription_code: { type: string }, email_token: { type: string } } }
+        data:
+          {
+            type: object,
+            required: [id],
+            properties:
+              {
+                id: { type: string },
+                reference: { type: string },
+                status: { type: string },
+                amount: { type: integer, description: Paystack amount in kobo. },
+                plan: { type: object, properties: { plan_code: { type: string } } },
+                subscription:
+                  {
+                    type: object,
+                    properties:
+                      {
+                        subscription_code: { type: string },
+                        email_token: { type: string },
+                        status: { type: string },
+                      },
+                  },
+                subscription_code: { type: string },
+                email_token: { type: string },
+              },
+          }
     ErrorResponse:
       type: object
       required: [error]
       properties:
-        error: { type: object, required: [code, message], properties: { code: { type: string }, message: { type: string }, details: { type: [string, 'null'] } } }
+        error:
+          {
+            type: object,
+            required: [code, message],
+            properties:
+              {
+                code: { type: string },
+                message: { type: string },
+                details: { type: [string, "null"] },
+              },
+          }
   responses:
     ValidationError:
       description: Invalid request data
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
           example: { error: { code: VALIDATION_ERROR, message: Request validation failed } }
     Unauthorized:
       description: Missing or invalid bearer token
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
           example: { error: { code: UNAUTHORIZED, message: Authentication required } }
     Forbidden:
       description: Authenticated account lacks the required role or permission
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
           example: { error: { code: FORBIDDEN, message: Not allowed } }
     NotFound:
       description: Requested resource not found
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
           example: { error: { code: NOT_FOUND, message: Resource not found } }
     Conflict:
       description: Current state or available balance prevents the operation
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
           example: { error: { code: CONFLICT, message: Operation conflicts with current state } }
     ProviderError:
       description: Paystack could not complete the operation
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
-          example: { error: { code: PAYMENT_PROVIDER_ERROR, message: Payment provider could not complete the operation } }
-
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+          example:
+            {
+              error:
+                {
+                  code: PAYMENT_PROVIDER_ERROR,
+                  message: Payment provider could not complete the operation,
+                },
+            }

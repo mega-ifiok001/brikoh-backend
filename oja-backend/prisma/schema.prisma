@@ -211,6 +211,11 @@ enum MerchantPaymentAccountStatus {
   SUSPENDED
 }
 
+enum MarketplaceFeePayer {
+  MERCHANT
+  CUSTOMER
+}
+
 // How a managed discount reduces a cart: a percentage of the pre-discount
 // line total, or a flat amount off the cart. Cart-wide only (no
 // per-product scope in this phase).
@@ -349,11 +354,11 @@ model Account {
   owner                Owner?
   staffMembers         StaffMember[]
   refreshTokens        RefreshToken[]
-  otpChallenges       OtpChallenge[]
+  otpChallenges        OtpChallenge[]
   passwordResetTokens  PasswordResetToken[]
-  pinCredential       AccountPinCredential?
-  supportTicketsRaised SupportTicket[]            @relation("TicketRaisedBy")
-  ticketMessages       TicketMessage[]            @relation("TicketMessageAccountAuthor")
+  pinCredential        AccountPinCredential?
+  supportTicketsRaised SupportTicket[]       @relation("TicketRaisedBy")
+  ticketMessages       TicketMessage[]       @relation("TicketMessageAccountAuthor")
 }
 
 // Six-digit account PIN for mobile sign-in. Never store the PIN itself.
@@ -429,18 +434,21 @@ model RefreshToken {
 // src/lib/slugs.ts); null only for stores predating auto-generation —
 // such stores are dashboard-only and unreachable by public checkout.
 model Store {
-  id                   String            @id @default(uuid(7)) @db.Uuid
+  id                   String              @id @default(uuid(7)) @db.Uuid
   name                 String
-  subdomain            String?           @unique
+  subdomain            String?             @unique
   // Business profile collected during onboarding.
   businessType         StoreBusinessType
   location             String
-  currency             Currency          @default(NGN)
+  currency             Currency            @default(NGN)
+  // Who bears Brikoh's marketplace commission on customer Flutterwave orders.
+  // Existing merchants retain the historical behavior by default.
+  marketplaceFeePayer  MarketplaceFeePayer @default(MERCHANT)
   businessPhone        String
   // Optional custom domain — only settable for tiers whose feature flags
   // include customDomain (enforced at the service layer). Null = default
   // brikoh subdomain hosting; nullable so existing stores don't break.
-  customDomain         String?           @unique
+  customDomain         String?             @unique
   // Merchant notification preferences (dashboard settings module): JSON
   // of known boolean toggles (lowStockAlerts, paymentAlerts,
   // expiringSoonAlerts). Null/unset keys default to enabled at the
@@ -455,15 +463,15 @@ model Store {
   storefrontSettings   Json?
   // Store-sequential invoice numbering: bumped inside the issue
   // transaction, so INV-#### numbers never repeat per store.
-  invoiceCounter       Int               @default(0)
+  invoiceCounter       Int                 @default(0)
   // Store-sequential purchase-order numbering: bumped inside the issue
   // transaction, so PO-#### numbers never repeat per store.
-  purchaseOrderCounter Int               @default(0)
+  purchaseOrderCounter Int                 @default(0)
   // Store-sequential order numbering: bumped inside the order-create
   // transaction, so ORD-#### numbers never repeat per store.
-  orderCounter         Int               @default(0)
-  createdAt            DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime          @updatedAt @db.Timestamptz(3)
+  orderCounter         Int                 @default(0)
+  createdAt            DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime            @updatedAt @db.Timestamptz(3)
 
   // Points at the store's ACTIVE subscription. SetNull so a store can
   // exist (and be migrated) without a subscription; billing history is
@@ -525,7 +533,7 @@ model Store {
   subscriptionPayments      SubscriptionPayment[]
   marketplacePayments       MarketplacePayment[]
   paymentJournals           PaymentJournal[]
-  merchantPaymentAccount   MerchantPaymentAccount?
+  merchantPaymentAccount    MerchantPaymentAccount?
   notificationDispatches    NotificationDispatch[]
   suppliers                 Supplier[]
   purchaseOrders            PurchaseOrder[]
@@ -667,33 +675,33 @@ model PaymentCredential {
 }
 
 model Product {
-  id                String        @id @default(uuid(7)) @db.Uuid
-  storeId           String        @db.Uuid
-  store             Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  name              String
+  id                   String        @id @default(uuid(7)) @db.Uuid
+  storeId              String        @db.Uuid
+  store                Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name                 String
   // Product-level SKU (variants carry their own `sku`). Optional,
   // free-form — the service layer trims and caps length.
-  sku               String?       @db.VarChar(64)
-  price             Decimal       @db.Decimal(10, 2)
+  sku                  String?       @db.VarChar(64)
+  price                Decimal       @db.Decimal(10, 2)
   // What the merchant paid their supplier — distinct from `price` (the
   // selling price). Nullable and read nowhere yet: many merchants won't
   // track costs, and profit reporting is a later phase. Only the field's
   // existence and settability are in scope here.
-  costPrice         Decimal?      @db.Decimal(10, 2)
-  description       String?
-  images            String[]      @default([])
+  costPrice            Decimal?      @db.Decimal(10, 2)
+  description          String?
+  images               String[]      @default([])
   // The primary photo shown in listings and checkout. Distinct from
   // `images` (the gallery); null until the merchant chooses a cover.
   // Set at create/update; enforced nowhere beyond URL validation — a
   // DRAFT product may ship without one.
-  coverImageUrl     String?       @db.VarChar(2048)
+  coverImageUrl        String?       @db.VarChar(2048)
   // Pricing: `price` is the selling price; `discountPrice`, when set, is
   // the promotional price shown instead. The service layer rejects a
   // discountPrice >= price (a discount must discount).
-  discountPrice     Decimal?      @db.Decimal(10, 2)
+  discountPrice        Decimal?      @db.Decimal(10, 2)
   // Per-unit shipping weight in kilograms for live Shipbubble rates.
   // Optional for manual-only products; Shipbubble checkout requires it.
-  shippingWeightKg  Decimal?      @db.Decimal(10, 3)
+  shippingWeightKg     Decimal?      @db.Decimal(10, 3)
   // Shipbubble catalog values selected once when the merchant creates the
   // product; the provider catalog supplies its category and parcel box.
   shipbubbleCategoryId Int?
@@ -701,20 +709,20 @@ model Product {
   // Stock-alert trigger: when cached stock drops to or below this value
   // after a decrement, a LOW_STOCK notification is raised (notifications
   // module). Null = no alerts for this product.
-  lowStockThreshold Int?
+  lowStockThreshold    Int?
   // Perishable-goods expiry. Null = non-expiring. The daily expiry job
   // scans expiryDate <= now + grace window to raise EXPIRING_SOON
   // notifications.
-  expiryDate        DateTime?     @db.Timestamptz(3)
-  status            ProductStatus @default(DRAFT)
+  expiryDate           DateTime?     @db.Timestamptz(3)
+  status               ProductStatus @default(DRAFT)
   // Catalog taxonomy. SetNull: deleting a category/unit must never
   // destroy the products attached to it — the product simply becomes
   // uncategorized. Membership is validated by the service layer (the id
   // must belong to the tenant), never trusted from client input.
-  categoryId        String?       @db.Uuid
-  category          Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  unitId            String?       @db.Uuid
-  unit              Unit?         @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  categoryId           String?       @db.Uuid
+  category             Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  unitId               String?       @db.Uuid
+  unit                 Unit?         @relation(fields: [unitId], references: [id], onDelete: SetNull)
   // Current stock, derived from the ledger over time but cached here for
   // fast reads. NEVER written directly — every change goes through the
   // stock-adjustment transaction (ledger.service), which atomically
@@ -722,10 +730,10 @@ model Product {
   // A product WITH variants keeps this at 0: its stock lives per-variant
   // on ProductVariant.quantity, and this counter is only meaningful for
   // variant-less products (the "single number" case).
-  quantity          Int           @default(0)
-  deletedAt         DateTime?     @db.Timestamptz(3)
-  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime      @updatedAt @db.Timestamptz(3)
+  quantity             Int           @default(0)
+  deletedAt            DateTime?     @db.Timestamptz(3)
+  createdAt            DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime      @updatedAt @db.Timestamptz(3)
 
   stockLedgerEntries        StockLedgerEntry[]
   orderLineItems            OrderLineItem[]
@@ -1183,28 +1191,33 @@ model CouponRedemption {
 // Restrict on customer: financial records must survive customer deletion.
 // A DB (deferred) trigger enforces "at least one line item" at commit.
 model Order {
-  id                   String          @id @default(uuid(7)) @db.Uuid
-  storeId              String          @db.Uuid
-  store                Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  id                    String               @id @default(uuid(7)) @db.Uuid
+  storeId               String               @db.Uuid
+  store                 Store                @relation(fields: [storeId], references: [id], onDelete: Cascade)
   // Store-sequential human number (ORD-####). Assigned at creation
   // inside the order's transaction (Store.orderCounter bump), so
   // numbers are gap-free per store and never reused.
-  orderNumber          String          @db.VarChar(16)
-  customerId           String          @db.Uuid
-  customer             Customer        @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  status               OrderStatus     @default(PENDING)
-  fulfillmentStatus    FulfillmentStatus @default(ORDER_RECEIVED)
-  total                Decimal         @db.Decimal(10, 2)
+  orderNumber           String               @db.VarChar(16)
+  customerId            String               @db.Uuid
+  customer              Customer             @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  status                OrderStatus          @default(PENDING)
+  fulfillmentStatus     FulfillmentStatus    @default(ORDER_RECEIVED)
+  total                 Decimal              @db.Decimal(10, 2)
+  // Brikoh's marketplace commission captured at storefront checkout.
+  // Included in total only when feePayer is CUSTOMER; otherwise deducted
+  // from the merchant allocation after payment.
+  brikohFee             Decimal              @default(0) @db.Decimal(10, 2)
+  brikohFeePayer        MarketplaceFeePayer?
   // Cart-level discount applied at sale time (POS record-sale). Line
   // totals are the undiscounted captured prices; this is the one
   // order-wide reduction. Computed server-side from a managed Discount
   // (or the customer's group discount); clients never supply it.
-  discountAmount       Decimal         @default(0) @db.Decimal(10, 2)
+  discountAmount        Decimal              @default(0) @db.Decimal(10, 2)
   // The managed discount rule used at sale time (dashboard-discounts).
   // SetNull on discount deletion: discountAmount is the captured money
   // fact and must survive; discountId is informational attribution.
-  discountId           String?         @db.Uuid
-  discount             Discount?       @relation(fields: [discountId], references: [id], onDelete: SetNull)
+  discountId            String?              @db.Uuid
+  discount              Discount?            @relation(fields: [discountId], references: [id], onDelete: SetNull)
   // POS-sale payment facts (dashboard orders service). Null on
   // storefront orders: those go through a payment provider (the PENDING
   // row's payment fields below record the initiation, not proof of
@@ -1212,99 +1225,99 @@ model Order {
   // sale with amountPaid < total is an outstanding balance the customer
   // owes (balance = total - amountPaid; credit repayments consume it in
   // a later phase). CARD keeps amountPaid null until the webhook pays.
-  paymentMethod        PaymentMethod?
-  amountPaid           Decimal?        @db.Decimal(10, 2)
+  paymentMethod         PaymentMethod?
+  amountPaid            Decimal?             @db.Decimal(10, 2)
   // First successful paid transition. Unlike updatedAt, this remains stable
   // when fulfillment later changes status (e.g. PAID -> SHIPPED).
-  paidAt               DateTime?       @db.Timestamptz(3)
+  paidAt                DateTime?            @db.Timestamptz(3)
   // Where the order came from — POS sales vs storefront checkouts;
   // powers the revenue-by-channel breakdown later.
-  source               OrderSource     @default(STOREFRONT)
+  source                OrderSource          @default(STOREFRONT)
   // Payment tracking: set at checkout initiation. The Order stays
   // PENDING until the payment webhook confirms it (Phase 9); payment
   // fields on a PENDING row are the initiation record, not proof of
   // payment. paymentReference is generated by the checkout service and
   // echoed by the provider.
-  paymentProvider      String?
-  paymentReference     String?
-  marketplacePayments MarketplacePayment[]
+  paymentProvider       String?
+  paymentReference      String?
+  marketplacePayments   MarketplacePayment[]
   // Paystack transaction fee in NGN. Null for legacy rows or providers
   // that do not include a fee in the signed charge.success event.
-  paymentFee           Decimal?        @db.Decimal(10, 2)
-  authorizationUrl     String?
+  paymentFee            Decimal?             @db.Decimal(10, 2)
+  authorizationUrl      String?
   // Set when the customer clicks "I have paid" on a bank-transfer order.
-  paymentSubmittedAt   DateTime?       @db.Timestamptz(3)
+  paymentSubmittedAt    DateTime?            @db.Timestamptz(3)
   // Recipient for the customer receipt email, FROZEN at order creation
   // (like unitPriceAtPurchase): the storefront buyer's email, or the POS
   // customer's email / explicit `email` override. Null when no email was
   // known (e.g. a walk-in POS cash sale) — the receipt is skipped then.
   // Frozen so a later edit to the customer row can't misdirect a receipt,
   // and so the POS CARD email override survives to the webhook.
-  receiptEmail         String?         @db.VarChar(320)
+  receiptEmail          String?              @db.VarChar(320)
   // Bank details FROZEN at checkout (mirrors unitPriceAtPurchase): the
   // public endpoint reads these, never the live BankAccount row, so editing
   // or deleting the merchant's bank account can't misdirect an in-flight
   // payment. bankAccountId is traceability only.
-  bankAccountId        String?         @db.Uuid
-  bankName             String?         @db.VarChar(2048)
-  accountName          String?         @db.VarChar(2048)
-  accountNumber        String?         @db.VarChar(64)
-  bankAccount          BankAccount?    @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  bankAccountId         String?              @db.Uuid
+  bankName              String?              @db.VarChar(2048)
+  accountName           String?              @db.VarChar(2048)
+  accountNumber         String?              @db.VarChar(64)
+  bankAccount           BankAccount?         @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
   // Fulfilment FROZEN at storefront checkout (same discipline as the bank
   // snapshot): the chosen option name, the fee, and the customer's address
   // are copied here so editing or deleting a DeliveryOption never rewrites
   // a placed order. deliveryFee is already included in `total`.
-  deliveryOptionId     String?         @db.Uuid
-  deliveryOption       DeliveryOption? @relation(fields: [deliveryOptionId], references: [id], onDelete: SetNull)
-  deliveryKind         DeliveryKind?
-  deliveryOptionName   String?         @db.VarChar(200)
-  deliveryFee          Decimal         @default(0) @db.Decimal(10, 2)
+  deliveryOptionId      String?              @db.Uuid
+  deliveryOption        DeliveryOption?      @relation(fields: [deliveryOptionId], references: [id], onDelete: SetNull)
+  deliveryKind          DeliveryKind?
+  deliveryOptionName    String?              @db.VarChar(200)
+  deliveryFee           Decimal              @default(0) @db.Decimal(10, 2)
   // Customer-supplied delivery details (DELIVERY options only; null for
   // pickup). address/city/state/phone are required at checkout, instructions
   // optional. Frozen here so later edits to the customer never rewrite it.
-  deliveryAddress      String?         @db.VarChar(500)
-  deliveryCity         String?         @db.VarChar(120)
-  deliveryState        String?         @db.VarChar(120)
-  deliveryPhone        String?         @db.VarChar(30)
-  deliveryInstructions String?         @db.VarChar(500)
+  deliveryAddress       String?              @db.VarChar(500)
+  deliveryCity          String?              @db.VarChar(120)
+  deliveryState         String?              @db.VarChar(120)
+  deliveryPhone         String?              @db.VarChar(30)
+  deliveryInstructions  String?              @db.VarChar(500)
   // Pickup details are frozen at checkout independently of delivery
   // address fields, so merchant edits do not rewrite placed orders.
-  pickupAddress         String?         @db.VarChar(500)
-  pickupInstructions    String?         @db.VarChar(1000)
-  pickupHours           String?         @db.VarChar(200)
-  deliveryProvider     String?         @db.VarChar(40)
-  shipbubblePackageSize String?        @db.VarChar(100)
-  shipbubbleCourierId  String?         @db.VarChar(100)
-  shipbubbleServiceCode String?        @db.VarChar(100)
-  shipbubbleRateQuoteId String?        @unique @db.Uuid
-  shipbubbleRateQuote  ShipbubbleRateQuote? @relation("OrderRateQuote", fields: [shipbubbleRateQuoteId], references: [id], onDelete: SetNull)
-  courierName          String?         @db.VarChar(200)
-  courierPhone         String?         @db.VarChar(30)
-  shipmentReference    String?         @db.VarChar(200)
-  trackingUrl          String?         @db.VarChar(2048)
+  pickupAddress         String?              @db.VarChar(500)
+  pickupInstructions    String?              @db.VarChar(1000)
+  pickupHours           String?              @db.VarChar(200)
+  deliveryProvider      String?              @db.VarChar(40)
+  shipbubblePackageSize String?              @db.VarChar(100)
+  shipbubbleCourierId   String?              @db.VarChar(100)
+  shipbubbleServiceCode String?              @db.VarChar(100)
+  shipbubbleRateQuoteId String?              @unique @db.Uuid
+  shipbubbleRateQuote   ShipbubbleRateQuote? @relation("OrderRateQuote", fields: [shipbubbleRateQuoteId], references: [id], onDelete: SetNull)
+  courierName           String?              @db.VarChar(200)
+  courierPhone          String?              @db.VarChar(30)
+  shipmentReference     String?              @db.VarChar(200)
+  trackingUrl           String?              @db.VarChar(2048)
   // The branch whose stock this order decrements on payment
   // confirmation (the store's default branch at initiation). Restrict on
   // branch: financial history must keep its attribution, so a branch with
   // any order history cannot be deleted (the service layer surfaces this
   // as a 409).
-  branchId             String          @db.Uuid
-  branch               Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  branchId              String               @db.Uuid
+  branch                Branch               @relation(fields: [branchId], references: [id], onDelete: Restrict)
   // Staff sales attribution (canonical source for staff analytics). Set by
   // the sales workflow that completes an order on behalf of a staff member;
   // null for orders placed entirely by the customer through public checkout.
   // SetNull on staff deletion: financial history keeps its integrity, and
   // staff-performance reporting treats the order as unattributed.
-  soldByStaffId        String?         @db.Uuid
-  soldByStaff          StaffMember?    @relation("SoldOrders", fields: [soldByStaffId], references: [id], onDelete: SetNull)
-  createdAt            DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime        @updatedAt @db.Timestamptz(3)
+  soldByStaffId         String?              @db.Uuid
+  soldByStaff           StaffMember?         @relation("SoldOrders", fields: [soldByStaffId], references: [id], onDelete: SetNull)
+  createdAt             DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime             @updatedAt @db.Timestamptz(3)
 
-  lineItems        OrderLineItem[]
-  creditRepayments CreditRepayment[]
-  walletEntries    WalletEntry[]
-  fulfillmentEvents OrderFulfillmentEvent[]
+  lineItems          OrderLineItem[]
+  creditRepayments   CreditRepayment[]
+  walletEntries      WalletEntry[]
+  fulfillmentEvents  OrderFulfillmentEvent[]
   shipbubbleShipment ShipbubbleShipment?
-  couponRedemption CouponRedemption?
+  couponRedemption   CouponRedemption?
 
   @@unique([storeId, paymentReference])
   @@unique([storeId, orderNumber])
@@ -1322,31 +1335,32 @@ model Order {
 // the legacy Order payment fields so existing Paystack transactions remain
 // readable during a staged migration. Amounts are stored in minor units.
 model MarketplacePayment {
-  id                    String                   @id @default(uuid(7)) @db.Uuid
-  storeId               String                   @db.Uuid
-  store                 Store                    @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  orderId               String                   @db.Uuid
-  order                 Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  provider              String
-  idempotencyKey        String                   @db.VarChar(128)
-  requestHash           String                   @db.Char(64)
-  txReference           String                   @unique @db.VarChar(128)
-  providerTransactionId String?                  @unique @db.VarChar(128)
-  amountMinor           BigInt
+  id                        String                   @id @default(uuid(7)) @db.Uuid
+  storeId                   String                   @db.Uuid
+  store                     Store                    @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  orderId                   String                   @db.Uuid
+  order                     Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  provider                  String
+  idempotencyKey            String                   @db.VarChar(128)
+  requestHash               String                   @db.Char(64)
+  txReference               String                   @unique @db.VarChar(128)
+  providerTransactionId     String?                  @unique @db.VarChar(128)
+  amountMinor               BigInt
   // Shipping fee is excluded from the Brikoh commission base.
   commissionableAmountMinor BigInt
-  commissionBasisPoints Int
-  commissionMinor       BigInt
-  providerFeeMinor      BigInt?
-  currency              String                   @default("NGN") @db.Char(3)
-  status                MarketplacePaymentStatus @default(PENDING)
-  settlementStatus      MerchantSettlementStatus @default(NOT_STARTED)
-  checkoutUrl           String?                  @db.VarChar(2048)
-  flutterwaveSettlementId String?                @db.VarChar(128)
-  verifiedAt            DateTime?                @db.Timestamptz(3)
-  settledAt             DateTime?                @db.Timestamptz(3)
-  createdAt             DateTime                 @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime                 @updatedAt @db.Timestamptz(3)
+  commissionBasisPoints     Int
+  commissionMinor           BigInt
+  commissionPayer           MarketplaceFeePayer      @default(MERCHANT)
+  providerFeeMinor          BigInt?
+  currency                  String                   @default("NGN") @db.Char(3)
+  status                    MarketplacePaymentStatus @default(PENDING)
+  settlementStatus          MerchantSettlementStatus @default(NOT_STARTED)
+  checkoutUrl               String?                  @db.VarChar(2048)
+  flutterwaveSettlementId   String?                  @db.VarChar(128)
+  verifiedAt                DateTime?                @db.Timestamptz(3)
+  settledAt                 DateTime?                @db.Timestamptz(3)
+  createdAt                 DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime                 @updatedAt @db.Timestamptz(3)
 
   @@unique([storeId, idempotencyKey])
   @@index([storeId, status, createdAt])
@@ -1358,21 +1372,21 @@ model MarketplacePayment {
 // only the last four digits. One active provider destination is allowed per
 // store in this rollout.
 model MerchantPaymentAccount {
-  id                       String                         @id @default(uuid(7)) @db.Uuid
-  storeId                  String                         @unique @db.Uuid
-  store                    Store                          @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  status                   MerchantPaymentAccountStatus   @default(CREATING)
-  bankCode                 String                         @db.VarChar(32)
-  bankName                 String                         @db.VarChar(120)
-  accountName              String                         @db.VarChar(160)
-  accountNumberEncrypted   String
-  accountNumberLast4       String                         @db.Char(4)
-  flutterwaveSubaccountId  String?                        @unique @db.VarChar(128)
-  verifiedAt               DateTime?                      @db.Timestamptz(3)
-  activatedAt              DateTime?                      @db.Timestamptz(3)
-  lastErrorCode            String?                        @db.VarChar(64)
-  createdAt                DateTime                       @default(now()) @db.Timestamptz(3)
-  updatedAt                DateTime                       @updatedAt @db.Timestamptz(3)
+  id                      String                       @id @default(uuid(7)) @db.Uuid
+  storeId                 String                       @unique @db.Uuid
+  store                   Store                        @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  status                  MerchantPaymentAccountStatus @default(CREATING)
+  bankCode                String                       @db.VarChar(32)
+  bankName                String                       @db.VarChar(120)
+  accountName             String                       @db.VarChar(160)
+  accountNumberEncrypted  String
+  accountNumberLast4      String                       @db.Char(4)
+  flutterwaveSubaccountId String?                      @unique @db.VarChar(128)
+  verifiedAt              DateTime?                    @db.Timestamptz(3)
+  activatedAt             DateTime?                    @db.Timestamptz(3)
+  lastErrorCode           String?                      @db.VarChar(64)
+  createdAt               DateTime                     @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                     @updatedAt @db.Timestamptz(3)
 
   @@index([status, updatedAt])
 }
@@ -1409,17 +1423,17 @@ model PaymentPosting {
 }
 
 model OrderFulfillmentEvent {
-  id               String                 @id @default(uuid(7)) @db.Uuid
-  orderId          String                 @db.Uuid
-  order            Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  status           FulfillmentStatus
-  source           FulfillmentEventSource @default(MERCHANT)
-  note             String?                @db.VarChar(500)
-  actorStaffId     String?                @db.Uuid
-  courierName      String?                @db.VarChar(200)
-  shipmentReference String?               @db.VarChar(200)
-  idempotencyKey   String?                @unique @db.VarChar(200)
-  createdAt        DateTime               @default(now()) @db.Timestamptz(3)
+  id                String                 @id @default(uuid(7)) @db.Uuid
+  orderId           String                 @db.Uuid
+  order             Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status            FulfillmentStatus
+  source            FulfillmentEventSource @default(MERCHANT)
+  note              String?                @db.VarChar(500)
+  actorStaffId      String?                @db.Uuid
+  courierName       String?                @db.VarChar(200)
+  shipmentReference String?                @db.VarChar(200)
+  idempotencyKey    String?                @unique @db.VarChar(200)
+  createdAt         DateTime               @default(now()) @db.Timestamptz(3)
 
   @@index([orderId, createdAt])
 }
@@ -1432,24 +1446,26 @@ model ShipbubbleAddressCache {
   addressCode      Int
   formattedAddress String?  @db.VarChar(500)
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
   @@unique([storeId, fingerprint])
 }
 
 model ShipbubbleRateQuote {
-  id                     String   @id @default(uuid(7)) @db.Uuid
-  storeId                String   @db.Uuid
-  store                  Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  requestToken           String   @db.VarChar(200)
-  packageSize            String   @db.VarChar(100)
-  deliveryOptionId       String?  @db.Uuid
+  id                     String          @id @default(uuid(7)) @db.Uuid
+  storeId                String          @db.Uuid
+  store                  Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  requestToken           String          @db.VarChar(200)
+  packageSize            String          @db.VarChar(100)
+  deliveryOptionId       String?         @db.Uuid
   deliveryOption         DeliveryOption? @relation(fields: [deliveryOptionId], references: [id], onDelete: Cascade)
-  cartFingerprint        String   @db.VarChar(64)
-  destinationFingerprint String   @db.VarChar(64)
+  cartFingerprint        String          @db.VarChar(64)
+  destinationFingerprint String          @db.VarChar(64)
   courierRates           Json
-  expiresAt              DateTime @db.Timestamptz(3)
-  consumedAt             DateTime? @db.Timestamptz(3)
-  createdAt              DateTime @default(now()) @db.Timestamptz(3)
-  order                  Order?   @relation("OrderRateQuote")
+  expiresAt              DateTime        @db.Timestamptz(3)
+  consumedAt             DateTime?       @db.Timestamptz(3)
+  createdAt              DateTime        @default(now()) @db.Timestamptz(3)
+  order                  Order?          @relation("OrderRateQuote")
+
   @@index([storeId, expiresAt])
 }
 
@@ -1475,6 +1491,7 @@ model ShipbubbleShipment {
   lastWebhookFingerprint String?                @db.VarChar(64)
   createdAt              DateTime               @default(now()) @db.Timestamptz(3)
   updatedAt              DateTime               @updatedAt @db.Timestamptz(3)
+
   @@index([storeId, createdAt])
 }
 
@@ -1979,28 +1996,28 @@ enum ShipbubbleBookingState {
 // history never depends on this row. (No zones/distance pricing in Phase 1;
 // the shape leaves room for a richer pricing model later.)
 model DeliveryOption {
-  id                String       @id @default(uuid(7)) @db.Uuid
-  storeId           String       @db.Uuid
-  store             Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  name              String       @db.VarChar(200)
-  kind              DeliveryKind
-  provider          DeliveryProvider @default(MANUAL)
-  description       String?      @db.VarChar(500)
+  id                 String           @id @default(uuid(7)) @db.Uuid
+  storeId            String           @db.Uuid
+  store              Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name               String           @db.VarChar(200)
+  kind               DeliveryKind
+  provider           DeliveryProvider @default(MANUAL)
+  description        String?          @db.VarChar(500)
   // The flat fee charged when this option is chosen.
-  baseFee           Decimal      @default(0) @db.Decimal(10, 2)
+  baseFee            Decimal          @default(0) @db.Decimal(10, 2)
   // false hides it from the storefront checkout.
-  isActive          Boolean      @default(true)
-  sortOrder         Int          @default(0)
+  isActive           Boolean          @default(true)
+  sortOrder          Int              @default(0)
   // PICKUP only: a reused store Location and/or a free-text address.
-  pickupLocationId  String?      @db.Uuid
-  pickupLocation    Location?    @relation(fields: [pickupLocationId], references: [id], onDelete: SetNull)
-  pickupAddressText String?      @db.VarChar(500)
-  pickupInstructions String?     @db.VarChar(1000)
-  pickupHours        String?     @db.VarChar(200)
-  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
+  pickupLocationId   String?          @db.Uuid
+  pickupLocation     Location?        @relation(fields: [pickupLocationId], references: [id], onDelete: SetNull)
+  pickupAddressText  String?          @db.VarChar(500)
+  pickupInstructions String?          @db.VarChar(1000)
+  pickupHours        String?          @db.VarChar(200)
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @db.Timestamptz(3)
 
-  orders Order[]
+  orders               Order[]
   shipbubbleRateQuotes ShipbubbleRateQuote[]
 
   @@unique([storeId, name])

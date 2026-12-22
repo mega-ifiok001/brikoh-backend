@@ -14,14 +14,26 @@ export interface NewMarketplacePayment {
   amount: string;
   /** Amount eligible for Brikoh commission; excludes delivery fees. */
   commissionableAmount?: string;
+  commissionPayer?: "MERCHANT" | "CUSTOMER";
 }
 
 export function assertMarketplaceCheckoutEnabled(): void {
   if (!env.FLUTTERWAVE_ENABLE_MARKETPLACE) {
-    throw new AppError(503, "MARKETPLACE_PAYMENTS_DISABLED", "Online payments are temporarily unavailable");
+    throw new AppError(
+      503,
+      "MARKETPLACE_PAYMENTS_DISABLED",
+      "Online payments are temporarily unavailable",
+    );
   }
-  if (env.FLUTTERWAVE_SECRET_KEY === undefined || env.FLUTTERWAVE_WEBHOOK_SECRET_HASH === undefined) {
-    throw new AppError(503, "PAYMENT_PROVIDER_NOT_CONFIGURED", "Online payments are not configured");
+  if (
+    env.FLUTTERWAVE_SECRET_KEY === undefined ||
+    env.FLUTTERWAVE_WEBHOOK_SECRET_HASH === undefined
+  ) {
+    throw new AppError(
+      503,
+      "PAYMENT_PROVIDER_NOT_CONFIGURED",
+      "Online payments are not configured",
+    );
   }
 }
 
@@ -47,7 +59,11 @@ export async function createMarketplacePaymentAttempt(
   const amountMinor = nairaToKobo(input.amount);
   const commissionableAmountMinor = nairaToKobo(input.commissionableAmount ?? input.amount);
   if (commissionableAmountMinor > amountMinor) {
-    throw new AppError(400, "INVALID_COMMISSION_BASE", "Commission base cannot exceed the payment amount");
+    throw new AppError(
+      400,
+      "INVALID_COMMISSION_BASE",
+      "Commission base cannot exceed the payment amount",
+    );
   }
   const commissionBasisPoints = env.FLUTTERWAVE_MARKETPLACE_COMMISSION_BPS;
   const commissionMinor = calculateCommissionKobo(commissionableAmountMinor, commissionBasisPoints);
@@ -63,6 +79,7 @@ export async function createMarketplacePaymentAttempt(
       commissionableAmountMinor,
       commissionBasisPoints,
       commissionMinor,
+      commissionPayer: input.commissionPayer ?? "MERCHANT",
     },
   });
 }
@@ -86,7 +103,11 @@ export async function initiateMarketplacePayment(
   if (attempt === null) throw new AppError(404, "PAYMENT_NOT_FOUND", "Payment attempt not found");
   if (attempt.checkoutUrl !== null) return attempt.checkoutUrl;
   if (attempt.status !== "PENDING") {
-    throw new AppError(409, "PAYMENT_ATTEMPT_NOT_RETRYABLE", "This payment attempt cannot be initiated again");
+    throw new AppError(
+      409,
+      "PAYMENT_ATTEMPT_NOT_RETRYABLE",
+      "This payment attempt cannot be initiated again",
+    );
   }
 
   const provider = createFlutterwaveProvider({
@@ -154,9 +175,12 @@ export async function getMerchantSettlementViews(storeId: string) {
     total: payment.order.total.toFixed(2),
     currency: payment.currency,
     transactionStatus:
-      payment.status === "SUCCEEDED" || payment.status === "REFUND_PENDING"
-      || payment.status === "PARTIALLY_REFUNDED" || payment.status === "REFUNDED"
-      || payment.status === "DISPUTED" || payment.status === "REVERSED"
+      payment.status === "SUCCEEDED" ||
+      payment.status === "REFUND_PENDING" ||
+      payment.status === "PARTIALLY_REFUNDED" ||
+      payment.status === "REFUNDED" ||
+      payment.status === "DISPUTED" ||
+      payment.status === "REVERSED"
         ? "success"
         : payment.status === "FAILED" || payment.status === "EXPIRED"
           ? "failed"

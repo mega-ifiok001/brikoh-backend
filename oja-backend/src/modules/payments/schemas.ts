@@ -3,6 +3,12 @@ import { validateOrThrow } from "../../lib/validate.js";
 
 export { validateOrThrow };
 
+export const marketplaceFeePayerSchema = z
+  .object({
+    feePayer: z.enum(["MERCHANT", "CUSTOMER"]),
+  })
+  .strict();
+
 /**
  * Provider allowlist — the set of payment providers merchants may
  * configure. Adding a provider (OPAY, MONNIFY…) extends this enum AND
@@ -29,7 +35,10 @@ export const setPaymentProviderSchema = z.object({
 
 export const setMerchantPaymentAccountSchema = z.object({
   bankCode: z.string().trim().min(2).max(32),
-  accountNumber: z.string().trim().regex(/^\d{10}$/, "A Nigerian bank account number must contain 10 digits"),
+  accountNumber: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "A Nigerian bank account number must contain 10 digits"),
 });
 
 /** The only view of payment credentials ever sent to clients. */

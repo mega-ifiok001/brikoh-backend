@@ -2,6 +2,7 @@ import type { $Enums, Prisma } from "../../../generated/prisma/client.js";
 import { AppError } from "../../lib/AppError.js";
 import { getPrismaClient } from "../../lib/prisma.js";
 import { shipbubbleClient } from "../../lib/providers/shipbubble.js";
+import { env } from "../../config/env.js";
 import { validateOrThrow } from "../../lib/validate.js";
 import { logStoreActivity } from "../activity/service.js";
 import {
@@ -143,6 +144,13 @@ export async function getPublicStorefront(
        * bank_transfer). Derived, never stored.
        */
       availablePaymentMethods: string[];
+      /** Public checkout display policy; final fee is always recomputed server-side. */
+      marketplaceCommission: {
+        feePayer: "MERCHANT" | "CUSTOMER";
+        rateBasisPoints: number;
+        commissionBase: "DISCOUNTED_PRODUCT_SUBTOTAL";
+        deliveryIncludedInCommissionBase: false;
+      };
       /** The active fulfilment choices the buyer picks at checkout. */
       deliveryOptions: {
         id: string;
@@ -163,6 +171,7 @@ export async function getPublicStorefront(
     select: {
       name: true,
       subdomain: true,
+      marketplaceFeePayer: true,
       storefrontSettings: true,
       defaultBranch: { select: { address: true } },
     },
@@ -230,6 +239,12 @@ export async function getPublicStorefront(
     ...mergeStored(store.storefrontSettings),
     campaign: liveCampaign ?? null,
     availablePaymentMethods,
+    marketplaceCommission: {
+      feePayer: store.marketplaceFeePayer,
+      rateBasisPoints: env.FLUTTERWAVE_MARKETPLACE_COMMISSION_BPS,
+      commissionBase: "DISCOUNTED_PRODUCT_SUBTOTAL" as const,
+      deliveryIncludedInCommissionBase: false as const,
+    },
     deliveryOptions: [
       ...deliveryOptions.map((option) => ({
         id: option.id,
@@ -238,24 +253,27 @@ export async function getPublicStorefront(
         provider: option.provider,
         description: option.description,
         baseFee: option.baseFee.toFixed(2),
-        pickupAddress: option.kind === "PICKUP"
-          ? option.pickupAddressText ?? option.pickupLocation?.address ?? null
-          : null,
+        pickupAddress:
+          option.kind === "PICKUP"
+            ? (option.pickupAddressText ?? option.pickupLocation?.address ?? null)
+            : null,
         pickupInstructions: option.kind === "PICKUP" ? option.pickupInstructions : null,
         pickupHours: option.kind === "PICKUP" ? option.pickupHours : null,
       })),
       ...(shipbubbleClient.canQuote() && store.defaultBranch?.address
-        ? [{
-            id: "shipbubble",
-            name: "Shipbubble delivery",
-            kind: "DELIVERY" as const,
-            provider: "SHIPBUBBLE" as const,
-            description: "Choose a courier and see its live price at checkout",
-            baseFee: "0.00",
-            pickupAddress: null,
-            pickupInstructions: null,
-            pickupHours: null,
-          }]
+        ? [
+            {
+              id: "shipbubble",
+              name: "Shipbubble delivery",
+              kind: "DELIVERY" as const,
+              provider: "SHIPBUBBLE" as const,
+              description: "Choose a courier and see its live price at checkout",
+              baseFee: "0.00",
+              pickupAddress: null,
+              pickupInstructions: null,
+              pickupHours: null,
+            },
+          ]
         : []),
     ],
   };
