@@ -171,6 +171,7 @@ export async function getPublicStorefront(
     select: {
       name: true,
       subdomain: true,
+      currency: true,
       marketplaceFeePayer: true,
       storefrontSettings: true,
       defaultBranch: { select: { address: true } },
@@ -198,12 +199,11 @@ export async function getPublicStorefront(
     orderBy: { createdAt: "desc" },
   });
 
-  // Capability flags: a method is "available" only if the store has the
-  // backing configuration. paystack needs a provider credential; bank_transfer
-  // needs a default merchant account with a real account number.
-  const [credential, bankAccount, deliveryOptions] = await Promise.all([
-    prisma.paymentCredential.findUnique({
-      where: { storeId_provider: { storeId, provider: "paystack" } },
+  // Flutterwave requires an enabled marketplace and an active merchant
+  // settlement account. Bank transfers use the store's default bank account.
+  const [merchantAccount, bankAccount, deliveryOptions] = await Promise.all([
+    prisma.merchantPaymentAccount.findFirst({
+      where: { storeId, status: "ACTIVE", flutterwaveSubaccountId: { not: null } },
       select: { id: true },
     }),
     prisma.bankAccount.findFirst({
@@ -230,7 +230,9 @@ export async function getPublicStorefront(
     }),
   ]);
   const availablePaymentMethods: string[] = [];
-  if (credential !== null) availablePaymentMethods.push("paystack");
+  if (env.FLUTTERWAVE_ENABLE_MARKETPLACE && store.currency === "NGN" && merchantAccount !== null) {
+    availablePaymentMethods.push("flutterwave");
+  }
   if (bankAccount !== null) availablePaymentMethods.push("bank_transfer");
 
   return {
