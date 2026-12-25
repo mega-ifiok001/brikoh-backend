@@ -10,6 +10,22 @@ import type { CartContext, CartEntry } from "./service.js";
 
 const QUOTE_TTL_MS = 15 * 60_000;
 
+function redactAddressValidationDetail(value: string | undefined, contact: {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+}): string | undefined {
+  if (value === undefined) return undefined;
+  let safe = value.slice(0, 500);
+  for (const sensitive of [contact.name, contact.email, contact.phone, contact.address]) {
+    if (sensitive.trim() !== "") safe = safe.split(sensitive).join("[redacted]");
+  }
+  return safe
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted email]")
+    .replace(/\+?\d[\d\s().-]{6,}\d/g, "[redacted phone]");
+}
+
 function localPickupDate(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Lagos",
@@ -24,6 +40,22 @@ function localPickupDate(): string {
 function toFiniteNumber(value: unknown): number | null {
   const number = typeof value === "number" ? value : Number(value);
   return Number.isFinite(number) ? number : null;
+}
+
+/** Shipbubble expects Nigerian sender phones in compact international format. */
+function toNigeriaE164(phone: string): string | null {
+  const digits = phone.replace(/\D/g, "");
+  let e164: string;
+  if (digits.startsWith("234") && digits.length === 13) {
+    e164 = `+${digits}`;
+  } else if (digits.startsWith("0") && digits.length === 11) {
+    e164 = `+234${digits.slice(1)}`;
+  } else if (digits.length === 10) {
+    e164 = `+234${digits}`;
+  } else {
+    return null;
+  }
+  return /^\+234\d{10}$/.test(e164) ? e164 : null;
 }
 
 function buildPickupAddress(branchAddress: string, storeLocation: string): string {
@@ -60,6 +92,10 @@ async function validatedAddressCode(
       console.error("[shipping] Shipbubble address validation failed", {
         addressRole,
         httpStatus: error.statusCode,
+        providerMessage: redactAddressValidationDetail(error.providerMessage, contact),
+        providerErrors: error.providerErrors
+          .map((detail) => redactAddressValidationDetail(detail, contact))
+          .filter((detail): detail is string => detail !== undefined),
       });
       // These responses indicate provider access, endpoint, throttling, or
       // availability trouble, not necessarily a bad street address.
@@ -67,7 +103,7 @@ async function validatedAddressCode(
         throw new AppError(502, "SHIPBUBBLE_ADDRESS_VALIDATION_UNAVAILABLE", "Shipbubble address validation is temporarily unavailable; try again later");
       }
       if (addressRole === "merchant_pickup") {
-        throw new AppError(422, "SHIPBUBBLE_PICKUP_ADDRESS_INVALID", "Shipbubble could not validate the merchant's pickup address. The merchant should update the store's main branch address.");
+        throw new AppError(422, "SHIPBUBBLE_PICKUP_ADDRESS_INVALID", "Shipbubble rejected the merchant's pickup details. Check the default branch address and the store contact name, email and phone.");
       }
       throw new AppError(422, "SHIPBUBBLE_CUSTOMER_ADDRESS_INVALID", "Shipbubble could not validate the customer's delivery address. Check the street address, city, state and phone number, or choose manual delivery or pickup.");
     }
@@ -116,11 +152,15 @@ export async function createShipbubbleRates(storeId: string, rawInput: unknown) 
   const account = store.owner?.account;
   const senderName = [account?.firstName, account?.lastName].filter(Boolean).join(" ") || store.name;
   if (!account?.email) throw new AppError(409, "STORE_CONTACT_REQUIRED", "The store owner needs a verified email address for delivery bookings");
+  const senderPhone = toNigeriaE164(store.businessPhone);
+  if (senderPhone === null) {
+    throw new AppError(409, "STORE_CONTACT_REQUIRED", "Update the store business phone to a valid Nigerian number before requesting Shipbubble rates");
+  }
   const branchAddress = store.defaultBranch.address.trim();
   const senderCode = await validatedAddressCode(storeId, "merchant_pickup", {
     name: senderName,
     email: account.email,
-    phone: store.businessPhone,
+    phone: senderPhone,
     address: buildPickupAddress(branchAddress, store.location),
   });
 

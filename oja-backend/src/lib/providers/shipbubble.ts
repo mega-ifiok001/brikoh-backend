@@ -24,6 +24,8 @@ export class ShipbubbleApiError extends Error {
   constructor(
     message: string,
     readonly statusCode: number,
+    readonly providerMessage?: string,
+    readonly providerErrors: string[] = [],
   ) {
     super(message);
     this.name = "ShipbubbleApiError";
@@ -142,9 +144,16 @@ export class ShipbubbleClient {
 
     const body = (await response.json().catch(() => null)) as ShipbubbleEnvelope<T> | null;
     if (!response.ok || body?.status !== "success" || body.data === undefined) {
-      // Provider error text is intentionally not returned to the client; it
-      // may contain account details. The HTTP status is retained for logs.
-      throw new ShipbubbleApiError("Shipbubble request failed", response.status);
+      // Keep provider diagnostics server-side so callers do not see account
+      // details. The address-validation handler redacts request PII before logging.
+      throw new ShipbubbleApiError(
+        "Shipbubble request failed",
+        response.status,
+        typeof body?.message === "string" ? body.message : undefined,
+        Array.isArray(body?.errors)
+          ? body.errors.filter((item): item is string => typeof item === "string").slice(0, 8)
+          : [],
+      );
     }
     return body.data;
   }

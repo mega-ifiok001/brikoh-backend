@@ -20,6 +20,7 @@ tags:
   - name: Subscription billing
   - name: Payment webhooks
   - name: Delivery management
+  - name: Store settings
 paths:
   /api/dashboard/branches:
     get:
@@ -119,6 +120,115 @@ paths:
             description: Branch marked as the store default,
             content: { application/json: { schema: { $ref: "#/components/schemas/Branch" } } },
           }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/dashboard/locations:
+    get:
+      tags: [Delivery management]
+      summary: List this store's pickup locations
+      description: >-
+        Returns storefront Locations for this merchant. The IDs here are the values accepted by
+        delivery-option pickupLocationId. These are distinct from Branch IDs returned by
+        /api/dashboard/branches; a Branch ID cannot be used as pickupLocationId.
+      operationId: listPickupLocations
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Store locations, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/StoreLocation" }
+              example:
+                - id: "01a256e3-8912-7250-b818-90d0b7a999a4"
+                  storeId: "01a256e2-af34-75c8-8191-1348c0447d2d"
+                  name: Main pickup point
+                  address: "12 Example Road, Ikeja, Lagos"
+                  createdAt: "2026-12-08T18:21:22.066Z"
+                  updatedAt: "2026-12-08T18:21:22.066Z"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Delivery management]
+      summary: Create a pickup location
+      description: >-
+        Creates a storefront Location, not an inventory Branch. Use the returned id as
+        pickupLocationId on a pickup delivery option. Locations are subject to the store's plan limit.
+      operationId: createPickupLocation
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StoreLocationInput" }
+            example:
+              name: Main pickup point
+              address: "12 Example Road, Ikeja, Lagos"
+      responses:
+        "201":
+          description: Created pickup location
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreLocation" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/dashboard/settings/business:
+    get:
+      tags: [Store settings]
+      summary: Get the merchant store business profile
+      description: >-
+        Returns the store's business settings, including businessPhone. This is separate from
+        the signed-in account phone returned by GET /api/dashboard/me. Shipbubble uses businessPhone
+        as the merchant pickup contact phone.
+      operationId: getStoreBusinessProfile
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Current business profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreBusinessProfile" }
+              example:
+                storeId: "01a256e2-af34-75c8-8191-1348c0447d2d"
+                name: Omama Pastries
+                businessType: FOOD_AND_BEVERAGE
+                location: "Calabar, Cross River, Nigeria"
+                currency: NGN
+                businessPhone: "+2348166168949"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Store settings]
+      summary: Replace the merchant store business profile
+      description: >-
+        Owner-only full-profile update. Include the store details from the current GET response;
+        this is not a partial update. Set businessPhone to the merchant's Nigerian business contact
+        number. Shipbubble converts standard Nigerian local/international forms to compact +234 format.
+      operationId: updateStoreBusinessProfile
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StoreBusinessProfileUpdate" }
+            example:
+              name: Omama Pastries
+              businessType: FOOD_AND_BEVERAGE
+              location: "Calabar, Cross River, Nigeria"
+              currency: NGN
+              businessPhone: "+2348166168949"
+      responses:
+        "200":
+          description: Updated business profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreBusinessProfile" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -282,7 +392,9 @@ paths:
     get:
       tags: [Delivery management]
       summary: List this store's manual delivery and pickup options
-      description: Owner-only. Pickup options include their public pickup address, collection instructions and hours.
+      description: >-
+        Owner-only. pickupLocationId must be an id returned by GET /api/dashboard/locations;
+        it is not a branch id. A pickup option can instead use pickupAddressText without a linked location.
       operationId: listDeliveryOptions
       security: [{ BearerAuth: [] }]
       responses:
@@ -305,7 +417,10 @@ paths:
     post:
       tags: [Delivery management]
       summary: Create a manual delivery or pickup option
-      description: Owner-only. PICKUP requires a pickupAddressText or an in-store pickupLocationId with an address. Fees are flat in this version.
+      description: >-
+        Owner-only. PICKUP requires pickupAddressText or a linked pickupLocationId with an address.
+        Get valid pickupLocationId values from GET /api/dashboard/locations, not /api/dashboard/branches.
+        Fees are flat in this version.
       operationId: createDeliveryOption
       security: [{ BearerAuth: [] }]
       requestBody:
@@ -336,6 +451,10 @@ paths:
     put:
       tags: [Delivery management]
       summary: Update a manual delivery or pickup option
+      description: >-
+        For pickupLocationId, use a Location id returned by GET /api/dashboard/locations.
+        Branch ids from /api/dashboard/branches are a different resource and return Pickup location not found.
+        Set pickupLocationId to null to unlink a location; pickupAddressText can still be used on its own.
       operationId: updateDeliveryOption
       security: [{ BearerAuth: [] }]
       parameters:
@@ -345,6 +464,17 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/DeliveryOptionUpdate" }
+            example:
+              kind: PICKUP
+              name: Store pickup
+              description: Store pickup
+              baseFee: "0.00"
+              isActive: true
+              sortOrder: 0
+              pickupLocationId: "01a256e3-8912-7250-b818-90d0b7a999a4"
+              pickupAddressText: "12 Example Road, Ikeja, Lagos"
+              pickupInstructions: Ask for the order at the counter.
+              pickupHours: "Mon-Sat, 09:00-18:00 WAT"
       responses:
         "200":
           {
@@ -1768,6 +1898,40 @@ components:
         isDefault: { type: boolean }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    StoreLocationInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120, example: Main pickup point }
+        address: { type: [string, "null"], maxLength: 500, example: "12 Example Road, Ikeja, Lagos" }
+    StoreLocation:
+      type: object
+      required: [id, storeId, name, address, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid, description: Use this id as DeliveryOption.pickupLocationId. }
+        storeId: { type: string, format: uuid }
+        name: { type: string }
+        address: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    StoreBusinessProfileUpdate:
+      type: object
+      additionalProperties: false
+      required: [name, businessType, location, businessPhone]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '^[A-Za-z]+(?:\\s+[A-Za-z]+)*$' }
+        businessType: { type: string, enum: [RETAIL, FOOD_AND_BEVERAGE, FASHION_AND_WEARABLES, HEALTH_AND_BEAUTY, ELECTRONICS, PROFESSIONAL_SERVICES, AGRICULTURE, OTHER] }
+        location: { type: string, minLength: 2, maxLength: 120 }
+        currency: { type: string, enum: [NGN, USD, GHS, KES, ZAR], default: NGN }
+        businessPhone: { type: string, minLength: 7, maxLength: 17, pattern: '^\\+?[0-9 ()-]{7,17}$', example: "+2348166168949" }
+    StoreBusinessProfile:
+      allOf:
+        - { $ref: "#/components/schemas/StoreBusinessProfileUpdate" }
+        - type: object
+          required: [storeId, name, businessType, location, currency, businessPhone]
+          properties:
+            storeId: { type: string, format: uuid }
     ShipbubbleProductOptions:
       type: object
       required: [categories, packageSizes]
@@ -1850,7 +2014,7 @@ components:
         baseFee: { type: string, pattern: '^\d+(\.\d{1,2})?$' }
         isActive: { type: boolean }
         sortOrder: { type: integer, minimum: 0 }
-        pickupLocationId: { type: [string, "null"], format: uuid }
+        pickupLocationId: { type: [string, "null"], format: uuid, description: StoreLocation.id from GET /api/dashboard/locations; this is not a Branch.id. }
         pickupAddressText: { type: [string, "null"], maxLength: 500 }
         pickupInstructions: { type: [string, "null"], maxLength: 1000 }
         pickupHours: { type: [string, "null"], maxLength: 200 }
@@ -1865,7 +2029,7 @@ components:
         baseFee: { type: string, pattern: '^\d+(\.\d{1,2})?$' }
         isActive: { type: boolean }
         sortOrder: { type: integer, minimum: 0 }
-        pickupLocationId: { type: [string, "null"], format: uuid }
+        pickupLocationId: { type: [string, "null"], format: uuid, description: StoreLocation.id from GET /api/dashboard/locations; this is not a Branch.id. }
         pickupAddressText: { type: [string, "null"], maxLength: 500 }
         pickupInstructions: { type: [string, "null"], maxLength: 1000 }
         pickupHours: { type: [string, "null"], maxLength: 200 }
