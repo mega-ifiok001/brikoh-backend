@@ -55,7 +55,7 @@ Status: `200`
     "bannerSubtitle": "Up to 20% off everything",
     "ctaLabel": "Shop now"
   },
-  "availablePaymentMethods": ["paystack", "bank_transfer"],
+  "availablePaymentMethods": ["flutterwave", "bank_transfer"],
   "deliveryOptions": [
     {
       "id": "opt_01...",
@@ -92,7 +92,8 @@ are the ones set on the campaign; unset ones are omitted.
 the store can actually accept, so the storefront UI can hide an option
 **before** the buyer hits a dead-end error:
 
-- `"paystack"` is present when the store has a saved Paystack credential.
+- `"flutterwave"` is present when marketplace checkout is enabled, the store
+  uses NGN, and its Flutterwave settlement account is active.
 - `"bank_transfer"` is present only when the store has a **default merchant
   bank account** with a real account number.
 
